@@ -1,0 +1,162 @@
+{
+  "root": true,
+  "parser": "@typescript-eslint/parser",
+  "parserOptions": {
+    "ecmaVersion": 2022,
+    "sourceType": "module",
+    "project": "./tsconfig.base.json"
+  },
+  "plugins": [
+    "@typescript-eslint",
+    "import",
+    "no-restricted-imports"
+  ],
+  "extends": [
+    "eslint:recommended",
+    "plugin:@typescript-eslint/recommended",
+    "plugin:@typescript-eslint/recommended-requiring-type-checking",
+    "plugin:import/recommended",
+    "plugin:import/typescript"
+  ],
+  "rules": {
+    "@typescript-eslint/no-explicit-any": "error",
+    "@typescript-eslint/explicit-function-return-type": [
+      "warn",
+      {
+        "allowExpressions": true,
+        "allowTypedFunctionExpressions": true,
+        "allowHigherOrderFunctions": true
+      }
+    ],
+    "@typescript-eslint/no-floating-promises": "error",
+    "@typescript-eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "import/no-restricted-paths": [
+      "error",
+      {
+        "zones": [
+          {
+            "target": "./packages/core/**/*",
+            "from": "./packages/storage/**/*",
+            "message": "Core modules cannot import storage adapters"
+          },
+          {
+            "target": "./packages/core/**/*",
+            "from": "./packages/backtest/**/*",
+            "message": "Core modules cannot import orchestrator"
+          },
+          {
+            "target": "./packages/simulator/**/*",
+            "from": "./packages/cli/**/*",
+            "message": "Simulator cannot import CLI"
+          }
+        ]
+      }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@solana/web3.js",
+            "message": "No live trading dependencies. This is a simulation-only platform."
+          },
+          {
+            "name": "ethers",
+            "message": "No live trading dependencies. This is a simulation-only platform."
+          },
+          {
+            "name": "web3",
+            "message": "No live trading dependencies. This is a simulation-only platform."
+          },
+          {
+            "name": "@solana/spl-token",
+            "message": "No live trading dependencies. This is a simulation-only platform."
+          },
+          {
+            "name": "@solana/wallet-adapter-base",
+            "message": "No wallet dependencies. This is a simulation-only platform."
+          },
+          {
+            "name": "@solana/wallet-adapter-react",
+            "message": "No wallet dependencies. This is a simulation-only platform."
+          },
+          {
+            "name": "axios",
+            "message": "Use fetch or injected HTTP client. No direct network dependencies in core."
+          },
+          {
+            "name": "node-fetch",
+            "message": "Use injected HTTP client. No direct network dependencies in core."
+          }
+        ],
+        "patterns": [
+          {
+            "group": ["**/wallet/**", "**/signing/**", "**/transaction/**"],
+            "message": "No wallet/signing/transaction modules in simulation code"
+          }
+        ]
+      }
+    ],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+        "message": "Use injected ClockPort instead of Date.now() for determinism"
+      },
+      {
+        "selector": "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+        "message": "Use injected RngPort or seeded random instead of Math.random() for determinism"
+      },
+      {
+        "selector": "CallExpression[callee.name='setTimeout']",
+        "message": "No setTimeout in simulation code. Use deterministic time progression."
+      },
+      {
+        "selector": "CallExpression[callee.name='setInterval']",
+        "message": "No setInterval in simulation code. Use deterministic time progression."
+      }
+    ],
+    "import/order": [
+      "error",
+      {
+        "groups": [
+          "builtin",
+          "external",
+          "internal",
+          "parent",
+          "sibling",
+          "index"
+        ],
+        "newlines-between": "always",
+        "alphabetize": {
+          "order": "asc",
+          "caseInsensitive": true
+        }
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/*.spec.ts"],
+      "rules": {
+        "@typescript-eslint/no-explicit-any": "off",
+        "@typescript-eslint/explicit-function-return-type": "off"
+      }
+    }
+  ],
+  "settings": {
+    "import/resolver": {
+      "typescript": {
+        "alwaysTryTypes": true,
+        "project": "./tsconfig.base.json"
+      }
+    }
+  }
+}
+
