@@ -9,10 +9,13 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from contracts.schemas import PluginConfig, RunSpec
 from features.base import FeaturePlugin, FeaturePluginRegistry
 from features.time_fence import TimeFenceContext, TimeFenceError
+from materializer.fingerprints import calculate_parquet_fingerprint
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +166,53 @@ class FeaturePipelineExecutor:
 
         logger.info(f"Feature pipeline complete: {len(result_df.columns)} total columns")
         return result_df
+
+    def write_features(
+        self,
+        features_df: pd.DataFrame,
+        output_file: Path,
+        schema_version: str = "1.0",
+    ) -> Dict[str, any]:
+        """Write features DataFrame to Parquet file with fingerprint.
+
+        Args:
+            features_df: DataFrame with features
+            output_file: Output Parquet file path
+            schema_version: Schema version string
+
+        Returns:
+            Dictionary with file metadata (path, fingerprint, row_count, etc.)
+        """
+        output_file = Path(output_file)
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+
+        logger.info(f"Writing features to {output_file}")
+
+        # Convert DataFrame to PyArrow Table
+        # Note: Features schema is dynamic (depends on plugins), so we infer it
+        table = pa.Table.from_pandas(features_df)
+
+        # Add schema version metadata
+        metadata = table.schema.metadata or {}
+        metadata[b"schema_version"] = schema_version.encode("utf-8")
+        metadata[b"description"] = b"Feature-enhanced candles with computed indicators"
+        table = table.replace_schema_metadata(metadata)
+
+        # Write to Parquet
+        pq.write_table(table, output_file, compression="snappy", write_statistics=True)
+
+        # Calculate fingerprint
+        fingerprint = calculate_parquet_fingerprint(output_file)
+
+        logger.info(f"Features written: {len(features_df)} rows, {len(features_df.columns)} columns, fingerprint: {fingerprint[:16]}...")
+
+        return {
+            "file_path": str(output_file),
+            "fingerprint": fingerprint,
+            "row_count": len(features_df),
+            "column_count": len(features_df.columns),
+            "schema_version": schema_version,
+        }
 
     def get_plugin_metadata(self) -> List[Dict]:
         """Get metadata for all loaded plugins.
