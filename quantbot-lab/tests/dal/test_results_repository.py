@@ -151,6 +151,8 @@ class TestResultsRepository:
 
     def test_store_result_with_none_datetime(self, repo, run_id):
         """Test storing result with None datetime timestamps."""
+        import pandas as pd
+        
         repo.store_result(
             run_id=run_id,
             result_type="test",
@@ -161,8 +163,9 @@ class TestResultsRepository:
         )
 
         retrieved = repo.get_result(run_id, "test")
-        assert retrieved["min_ts"] is None
-        assert retrieved["max_ts"] is None
+        # DuckDB returns NaT for NULL timestamps, so check for both None and NaT
+        assert retrieved["min_ts"] is None or pd.isna(retrieved["min_ts"])
+        assert retrieved["max_ts"] is None or pd.isna(retrieved["max_ts"])
 
     def test_get_result_not_found(self, repo, run_id):
         """Test getting non-existent result."""

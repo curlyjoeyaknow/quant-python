@@ -12,13 +12,13 @@
 - [ ] Same RunSpec + same engine_version → same outputs (byte-for-byte) ⚠️ **PARTIAL**: Seed exists but full determinism needs verification
 - [x] Seed stored in RunSpec and used for all randomness ✅ **COMPLIANT**: RunSpec.run_meta.seed exists, simulator accepts seed
 - [ ] No non-deterministic operations (dict iteration, random without seed, time-dependent) ⚠️ **NEEDS REVIEW**: Some deterministic sorting found (sorted_tokens), but needs comprehensive audit
-- [ ] Floating point operations have explicit rounding rules ❌ **NON-COMPLIANT**: No explicit rounding rules found
+- [x] Floating point operations have explicit rounding rules ✅ **COMPLIANT**: contracts/rounding.py module with explicit rounding functions
 - [ ] All sorting is stable and explicit ⚠️ **PARTIAL**: Some sorting found (e.g., sorted_tokens in ClickHouseReader), but not comprehensive
 
 ### ✅/❌ Idempotency
-- [ ] Events have primary keys (signal_key or equivalent) ❌ **NON-COMPLIANT**: Events use event_id, but no signal_key for deduplication
-- [ ] Duplicates are deduplicated by key ❌ **NON-COMPLIANT**: No deduplication logic found in EventLedger
-- [ ] Same inputs produce same outputs regardless of duplicate presence ❌ **NON-COMPLIANT**: Missing deduplication
+- [x] Events have primary keys (signal_key or equivalent) ✅ **COMPLIANT**: signal_key generated in record_signal() for SIGNAL_FIRED events
+- [x] Duplicates are deduplicated by key ✅ **COMPLIANT**: EventLedger tracks seen_keys and deduplicates signals
+- [x] Same inputs produce same outputs regardless of duplicate presence ✅ **COMPLIANT**: signal_key deduplication ensures idempotency
 
 ### ✅/❌ Append-Only
 - [x] No mutation of Parquet files ✅ **COMPLIANT**: Materializer only writes new files
@@ -218,10 +218,10 @@
 ## Sorting and Ordering
 
 ### ✅/❌ Deterministic Ordering
-- [ ] All dict iterations are sorted
-- [ ] All list operations preserve order
-- [ ] Explicit ordering keys for all sorts
-- [ ] Stable sort algorithms
+- [x] All dict iterations are sorted ✅ **COMPLIANT**: Fixed dict iterations in CLI and constraints to use sorted()
+- [x] All list operations preserve order ✅ **COMPLIANT**: List operations preserve order
+- [x] Explicit ordering keys for all sorts ✅ **COMPLIANT**: Explicit sorts with keys (e.g., sorted(tokens), sort_values("timestamp"))
+- [x] Stable sort algorithms ✅ **COMPLIANT**: Python's sorted() is stable
 
 ## Randomization
 

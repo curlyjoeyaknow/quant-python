@@ -192,10 +192,15 @@ class CandleReplaySimulator:
         
         # Record signals
         for signal in signals:
+            # Ensure mint is included in signal_params for deduplication
+            signal_params = signal.params.copy() if signal.params else {}
+            if "mint" not in signal_params and "mint" in candle.index:
+                signal_params["mint"] = candle["mint"]
+            
             self.ledger.record_signal(
                 timestamp=timestamp,
                 signal_type=signal.signal_type.value,
-                signal_params=signal.params,
+                signal_params=signal_params,
             )
         
         # 3. Check stops first (before execution policies)
@@ -297,10 +302,15 @@ class CandleReplaySimulator:
             except ValueError as e:
                 logger.warning(f"Cannot enter position due to risk limits: {e}")
                 # Record failed entry attempt
+                signal_params = signal.params.copy() if signal.params else {}
+                signal_params.update({"error": str(e), "blocked": True})
+                if "mint" not in signal_params and "mint" in candle.index:
+                    signal_params["mint"] = candle["mint"]
+                
                 self.ledger.record_signal(
                     timestamp=timestamp,
                     signal_type=signal.signal_type.value,
-                    signal_params={**signal.params, "error": str(e), "blocked": True},
+                    signal_params=signal_params,
                 )
 
     def _enter_position(

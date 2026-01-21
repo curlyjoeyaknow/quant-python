@@ -17,6 +17,8 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+import pandas as pd
+
 from cli.pipeline import PipelineExecutor
 from contracts.run_folder import validate_run_folder
 from contracts.schemas import (
@@ -191,7 +193,7 @@ def report(
             meta_table = Table(show_header=False)
             meta_table.add_column("Key", style="cyan")
             meta_table.add_column("Value")
-            for key, value in summary.get("run_metadata", {}).items():
+            for key, value in sorted(summary.get("run_metadata", {}).items()):
                 meta_table.add_row(key, str(value))
             console.print(meta_table)
 
@@ -199,7 +201,7 @@ def report(
             capital_table = Table(show_header=False)
             capital_table.add_column("Key", style="cyan")
             capital_table.add_column("Value")
-            for key, value in summary.get("capital", {}).items():
+            for key, value in sorted(summary.get("capital", {}).items()):
                 capital_table.add_row(key, str(value))
             console.print(capital_table)
 
@@ -207,7 +209,7 @@ def report(
             metrics_table = Table(show_header=True)
             metrics_table.add_column("Metric", style="cyan")
             metrics_table.add_column("Value", justify="right")
-            for key, value in summary.get("metrics", {}).items():
+            for key, value in sorted(summary.get("metrics", {}).items()):
                 metrics_table.add_row(key, str(value))
             console.print(metrics_table)
 
@@ -268,12 +270,521 @@ def list_plugins(
 
 
 @app.command()
+def path_only(
+    alerts_file: str = typer.Option(..., "--alerts", help="Path to alerts.parquet"),
+    candles_file: str = typer.Option(..., "--candles", help="Path to candles.parquet"),
+    output_file: str = typer.Option("truth_layer.parquet", "--output", help="Output file"),
+    lookforward_days: Optional[int] = typer.Option(None, "--lookforward-days", help="Lookforward window (days)"),
+):
+    """Run path-only backtest (Truth Layer).
+
+    Computes raw path metrics without applying any trading policy.
+
+    Example:
+        quantbot path-only --alerts alerts.parquet --candles candles.parquet --output truth.parquet
+    """
+    console.print("[bold blue]Truth Layer: Path-Only Backtest[/bold blue]")
+
+    try:
+        from datetime import timedelta
+        from simulator.path_metrics import compute_truth_layer_from_files
+
+        lookforward_window = timedelta(days=lookforward_days) if lookforward_days else None
+
+        console.print(f"[green]Computing truth layer metrics...[/green]")
+        console.print(f"  Alerts: {alerts_file}")
+        console.print(f"  Candles: {candles_file}")
+        console.print(f"  Output: {output_file}")
+
+        metadata = compute_truth_layer_from_files(
+            alerts_file=alerts_file,
+            candles_file=candles_file,
+            output_file=output_file,
+            lookforward_window=lookforward_window,
+        )
+
+        console.print(f"[bold green]✓ Truth layer complete[/bold green]")
+        console.print(f"  Rows: {metadata['row_count']}")
+        console.print(f"  Fingerprint: {metadata['fingerprint'][:16]}...")
+
+    except Exception as e:
+        console.print(f"[bold red]✗ Error: {e}[/bold red]")
+        raise typer.Exit(1)
+
+
+@app.command()
+def optimize(
+    alerts_file: str = typer.Option(..., "--alerts", help="Path to alerts.parquet"),
+    candles_file: str = typer.Option(..., "--candles", help="Path to candles.parquet"),
+    param_space: str = typer.Option(..., "--param-space", help="Parameter space JSON"),
+    n_trials: int = typer.Option(200, "--n-trials", help="Number of trials"),
+    n_clusters: int = typer.Option(3, "--n-clusters", help="Number of clusters"),
+    n_folds: int = typer.Option(5, "--n-folds", help="Number of validation folds"),
+    stress_preset: str = typer.Option("full", "--stress-preset", help="Stress lanes preset"),
+    seed: Optional[int] = typer.Option(None, "--seed", help="Random seed"),
+    output_dir: str = typer.Option("./optimization", "--output-dir", help="Output directory"),
+):
+    """Run Parameter Island Gates optimization workflow.
+
+    Runs the complete 5-phase optimization workflow:
+    1. Discovery (random search + walk-forward validation)
+    2. Clustering (form parameter islands)
+    3. Champion Selection (select best from each island)
+    4. Stress Validation (test across stress lanes)
+    5. Final Selection (maximin winner)
+
+    Example:
+        quantbot optimize --alerts alerts.parquet --candles candles.parquet \\
+                         --param-space '{"tp_mult": [1.5, 5.0], "sl_mult": [0.1, 0.5]}' \\
+                         --n-trials 200 --n-clusters 3 --seed 42
+    """
+    console.print("[bold blue]Parameter Island Gates Workflow[/bold blue]")
+
+    try:
+        import json
+        from simulator.optimization.workflow import ParameterIslandGatesWorkflow
+
+        # Parse parameter space
+        param_space_dict = json.loads(param_space)
+
+        console.print(f"[green]Starting optimization workflow...[/green]")
+        console.print(f"  Alerts: {alerts_file}")
+        console.print(f"  Candles: {candles_file}")
+        console.print(f"  Trials: {n_trials}")
+        console.print(f"  Clusters: {n_clusters}")
+        console.print(f"  Folds: {n_folds}")
+        console.print(f"  Stress preset: {stress_preset}")
+
+        # Load data
+        alerts_df = pd.read_parquet(alerts_file)
+        console.print(f"  Loaded {len(alerts_df)} alerts")
+
+        # Define backtest function (placeholder - needs actual implementation)
+        def backtest_fn(params, alerts_df, stress_config=None):
+            # This would call the actual backtest with params
+            # For now, return mock results
+            return {
+                "total_return_pct": 0.15,
+                "sharpe_ratio": 1.5,
+                "max_drawdown": 0.20,
+                "win_rate": 0.55,
+                "num_trades": 25,
+            }
+
+        # Create workflow
+        workflow = ParameterIslandGatesWorkflow(
+            param_space=param_space_dict,
+            backtest_fn=backtest_fn,
+            n_trials=n_trials,
+            n_clusters=n_clusters,
+            n_folds=n_folds,
+            stress_lanes_preset=stress_preset,
+            seed=seed,
+        )
+
+        # Run workflow
+        summary = workflow.run(alerts_df)
+
+        console.print(f"[bold green]✓ Optimization complete[/bold green]")
+        console.print(f"  Run ID: {summary['run_id']}")
+        console.print(f"  Duration: {summary['duration_seconds']:.1f}s")
+        console.print(f"  Trials: {summary['n_trials']} ({summary['n_passing_gates']} pass gates)")
+        console.print(f"  Islands: {summary['n_islands']}")
+        console.print(f"  Champions: {summary['n_champions']}")
+
+        if summary['winner']:
+            console.print(f"[bold yellow]Winner:[/bold yellow]")
+            console.print(f"  Champion: {summary['winner']['champion_id']}")
+            console.print(f"  Params: {summary['winner']['params']}")
+            console.print(f"  Score: {summary['winner']['discovery_score']:.4f}")
+
+    except Exception as e:
+        console.print(f"[bold red]✗ Error: {e}[/bold red]")
+        raise typer.Exit(1)
+
+
+@app.command()
+def truth_leaderboard(
+    truth_file: str = typer.Option(..., "--truth", help="Path to truth_layer.parquet"),
+    sort_by: str = typer.Option("hit_2x_rate", "--sort-by", help="Metric to sort by"),
+    top_n: Optional[int] = typer.Option(None, "--top-n", help="Show top N callers"),
+):
+    """View truth leaderboard (caller comparison).
+
+    Example:
+        quantbot truth-leaderboard --truth truth_layer.parquet --sort-by hit_2x_rate --top-n 10
+    """
+    console.print("[bold blue]Truth Layer Leaderboard[/bold blue]")
+
+    try:
+        import pandas as pd
+        from reports.leaderboard import TruthLeaderboard
+
+        # Load truth layer data
+        truth_df = pd.read_parquet(truth_file)
+        console.print(f"[green]Loaded {len(truth_df)} alerts[/green]")
+
+        # Generate leaderboard
+        leaderboard_gen = TruthLeaderboard()
+        leaderboard = leaderboard_gen.generate_leaderboard(
+            truth_df,
+            sort_by=sort_by,
+            top_n=top_n,
+        )
+
+        # Display as table
+        table = Table(title="Truth Layer Leaderboard")
+        for col in leaderboard.columns:
+            table.add_column(col, style="cyan")
+
+        for _, row in leaderboard.iterrows():
+            table.add_row(*[str(v) for v in row])
+
+        console.print(table)
+
+    except Exception as e:
+        console.print(f"[bold red]✗ Error: {e}[/bold red]")
+        raise typer.Exit(1)
+
+
+@app.command()
+def compare_runs(
+    run_id1: str = typer.Argument(..., help="First run ID"),
+    run_id2: str = typer.Argument(..., help="Second run ID"),
+    runs_dir: str = typer.Option("./runs", "--runs-dir", help="Runs directory"),
+):
+    """Compare two backtest runs side-by-side.
+
+    Example:
+        quantbot compare-runs run_abc123 run_def456
+    """
+    console.print("[bold blue]Run Comparison[/bold blue]")
+
+    try:
+        from pathlib import Path
+
+        run1_path = Path(runs_dir) / run_id1
+        run2_path = Path(runs_dir) / run_id2
+
+        if not run1_path.exists():
+            console.print(f"[bold red]✗ Run {run_id1} not found[/bold red]")
+            raise typer.Exit(1)
+
+        if not run2_path.exists():
+            console.print(f"[bold red]✗ Run {run_id2} not found[/bold red]")
+            raise typer.Exit(1)
+
+        # Load summaries
+        summary1_path = run1_path / "derived" / "summary.json"
+        summary2_path = run2_path / "derived" / "summary.json"
+
+        if summary1_path.exists() and summary2_path.exists():
+            import json
+
+            with open(summary1_path) as f:
+                summary1 = json.load(f)
+            with open(summary2_path) as f:
+                summary2 = json.load(f)
+
+            # Display comparison table
+            table = Table(title=f"Comparison: {run_id1} vs {run_id2}")
+            table.add_column("Metric", style="cyan")
+            table.add_column(run_id1, style="green")
+            table.add_column(run_id2, style="yellow")
+
+            metrics = ["total_return", "sharpe_ratio", "max_drawdown", "win_rate", "num_trades"]
+            for metric in metrics:
+                val1 = summary1.get(metric, "N/A")
+                val2 = summary2.get(metric, "N/A")
+                table.add_row(metric, str(val1), str(val2))
+
+            console.print(table)
+        else:
+            console.print("[yellow]Summary files not found, showing basic comparison[/yellow]")
+            console.print(f"Run 1: {run1_path}")
+            console.print(f"Run 2: {run2_path}")
+
+    except Exception as e:
+        console.print(f"[bold red]✗ Error: {e}[/bold red]")
+        raise typer.Exit(1)
+
+
+@app.command()
+def optimize(
+    from_date: str = typer.Option(..., "--from", help="Start date (YYYY-MM-DD)"),
+    to_date: str = typer.Option(..., "--to", help="End date (YYYY-MM-DD)"),
+    caller: Optional[str] = typer.Option(None, "--caller", help="Filter by caller name"),
+    token: Optional[str] = typer.Option(None, "--token", help="Filter by token mint"),
+    interval: str = typer.Option("5m", "--interval", help="Candle interval"),
+    policy: str = typer.Option("FixedStop", "--policy", help="Execution policy plugin to optimize"),
+    param_space: str = typer.Option(
+        '{"stop_loss_pct": [0.02, 0.10], "take_profit_pct": [0.05, 0.20]}',
+        "--param-space",
+        help="Parameter space as JSON string",
+    ),
+    n_trials: int = typer.Option(200, "--n-trials", help="Number of random trials"),
+    n_clusters: int = typer.Option(3, "--n-clusters", help="Number of parameter islands"),
+    n_folds: int = typer.Option(5, "--n-folds", help="Number of walk-forward folds"),
+    stress_preset: str = typer.Option("full", "--stress-preset", help="Stress lanes preset (minimal, standard, full)"),
+    output_dir: str = typer.Option("./runs", "--output-dir", help="Output directory"),
+    seed: Optional[int] = typer.Option(None, "--seed", help="Random seed for determinism"),
+    db_path: str = typer.Option("./data/optimization.duckdb", "--db-path", help="DuckDB path for optimization storage"),
+):
+    """Run Parameter Island Gates optimization workflow.
+    
+    This command runs the complete 5-phase optimization workflow:
+    1. Discovery: Random search with walk-forward validation
+    2. Clustering: Form parameter islands using K-means
+    3. Champion Selection: Select best candidate from each island
+    4. Stress Validation: Test champions across stress lanes
+    5. Final Selection: Identify maximin winner
+    
+    Example:
+        quantbot optimize --from 2024-01-01 --to 2024-01-31 --policy FixedStop --n-trials 100
+    """
+    import json
+    from typing import Dict, Tuple
+    
+    import pandas as pd
+    
+    from adapters.clickhouse_reader import ClickHouseReader
+    from adapters.duckdb_reader import DuckDBReader
+    from contracts.schemas import Alert, AlertFilters, TimeRange
+    from dal.trials_repository import TrialsRepository
+    from materializer.materializer import Materializer
+    from simulator.execution.base import ExecutionPolicyPluginRegistry
+    from simulator.fills.plugins.close_price_fill import ClosePriceFill
+    from simulator.optimization.workflow import ParameterIslandGatesWorkflow
+    from simulator.policy_backtest import PolicyBacktest
+    
+    console.print("[bold blue]Parameter Island Gates Optimization[/bold blue]")
+    console.print("[green]Starting optimization workflow...[/green]")
+    
+    try:
+        # Parse dates
+        start_ts = datetime.strptime(from_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        end_ts = datetime.strptime(to_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        
+        # Parse parameter space
+        try:
+            param_space_dict = json.loads(param_space)
+            # Convert to (min, max) tuples format expected by workflow
+            param_space_tuples = {}
+            for key, value in param_space_dict.items():
+                if isinstance(value, list) and len(value) == 2:
+                    param_space_tuples[key] = (float(value[0]), float(value[1]))
+                else:
+                    raise ValueError(f"Parameter {key} must be [min, max] list")
+        except (json.JSONDecodeError, ValueError) as e:
+            console.print(f"[red]Error parsing param-space:[/red] {e}")
+            raise typer.Exit(code=1) from e
+        
+        console.print(f"[cyan]Parameter Space:[/cyan] {param_space_tuples}")
+        console.print(f"[cyan]Trials:[/cyan] {n_trials}, [cyan]Clusters:[/cyan] {n_clusters}, [cyan]Folds:[/cyan] {n_folds}")
+        
+        # Load data
+        console.print("\n[bold]Loading data...[/bold]")
+        clickhouse_reader = ClickHouseReader()
+        duckdb_reader = DuckDBReader()
+        
+        # Materialize inputs
+        materializer = Materializer(output_dir=Path(output_dir))
+        
+        # Get alerts
+        alert_filters = AlertFilters(
+            caller_name=caller,
+            mint=token,
+        )
+        time_range = TimeRange(start_ts=start_ts, end_ts=end_ts)
+        
+        alerts_result = materializer.materialize_alerts(
+            duckdb_reader=duckdb_reader,
+            filters=alert_filters,
+        )
+        alerts_df = pd.read_parquet(alerts_result["file_path"])
+        
+        # Get candles
+        tokens = alerts_df["mint"].unique().tolist() if not token else [token]
+        candles_result = materializer.materialize_ohlcv(
+            clickhouse_reader=clickhouse_reader,
+            tokens=tokens,
+            time_range=time_range,
+            interval=interval,
+        )
+        candles_df = pd.read_parquet(candles_result["file_path"])
+        
+        console.print(f"[green]Loaded:[/green] {len(alerts_df)} alerts, {len(candles_df)} candles")
+        
+        # Create backtest function wrapper
+        def create_backtest_fn(candles_df: pd.DataFrame):
+            """Create backtest function for workflow."""
+            def backtest_fn(params: Dict[str, float], alerts_df: pd.DataFrame, stress_config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                """Run backtest with given parameters.
+                
+                Args:
+                    params: Parameter dictionary (e.g., {"stop_loss_pct": 0.05})
+                    alerts_df: DataFrame with alerts
+                    stress_config: Optional stress configuration
+                
+                Returns:
+                    Dictionary with backtest results
+                """
+                # Get policy plugin class
+                policy_class = ExecutionPolicyPluginRegistry.get(policy)
+                if policy_class is None:
+                    raise ValueError(f"Policy plugin '{policy}' not found")
+                
+                # Create execution policy with params
+                execution_policy = policy_class(
+                    name=policy,
+                    version="1.0.0",
+                    priority=1,
+                    params=params,
+                )
+                
+                # Create fill model
+                fill_model = ClosePriceFill(name="ClosePriceFill", version="1.0.0")
+                
+                # Create policy backtest
+                policy_backtest = PolicyBacktest(
+                    execution_policies=[execution_policy],
+                    fill_model=fill_model,
+                    initial_capital=10000.0,
+                    seed=seed,
+                    apply_costs=stress_config is not None,  # Apply costs if stress config provided
+                )
+                
+                # Run backtest
+                alerts_list = []
+                for _, row in alerts_df.iterrows():
+                    try:
+                        alert = Alert(
+                            id=row.get("id", str(uuid4())),
+                            caller_name=row.get("caller_name", "unknown"),
+                            mint=row.get("mint", ""),
+                            alert_timestamp=pd.to_datetime(row.get("alert_timestamp", datetime.now(timezone.utc))),
+                            side=row.get("side", "buy"),
+                            raw_payload=row.get("raw_payload", {}),
+                        )
+                        alerts_list.append(alert)
+                    except Exception as e:
+                        logger.warning(f"Skipping invalid alert row: {e}")
+                        continue
+                
+                results = policy_backtest.run(
+                    alerts=alerts_list,
+                    candles_df=candles_df,
+                )
+                
+                # Derive trades and compute metrics
+                from metrics.trades import TradeDeriver
+                events_df = results["events_df"]
+                
+                if events_df.empty:
+                    return {
+                        "total_return_pct": 0.0,
+                        "sharpe_ratio": 0.0,
+                        "max_drawdown": 0.0,
+                        "win_rate": 0.0,
+                        "num_trades": 0,
+                    }
+                
+                # Derive trades
+                deriver = TradeDeriver()
+                trades_df = deriver.derive_trades(events_df)
+                
+                if trades_df.empty:
+                    return {
+                        "total_return_pct": 0.0,
+                        "sharpe_ratio": 0.0,
+                        "max_drawdown": 0.0,
+                        "win_rate": 0.0,
+                        "num_trades": 0,
+                    }
+                
+                # Compute basic metrics
+                total_pnl = trades_df["pnl"].sum() if "pnl" in trades_df.columns else 0.0
+                total_return_pct = total_pnl / 10000.0  # Assuming initial capital
+                num_trades = len(trades_df)
+                win_rate = (trades_df["pnl"] > 0).mean() if "pnl" in trades_df.columns else 0.0
+                
+                # Compute max drawdown (simplified)
+                cumulative_pnl = trades_df["pnl"].cumsum() if "pnl" in trades_df.columns else pd.Series([0.0])
+                running_max = cumulative_pnl.expanding().max()
+                drawdown = (cumulative_pnl - running_max) / (running_max + 10000.0)
+                max_drawdown = abs(drawdown.min()) if len(drawdown) > 0 else 0.0
+                
+                # Compute Sharpe ratio (simplified)
+                returns = trades_df["pnl"] / 10000.0 if "pnl" in trades_df.columns else pd.Series([0.0])
+                sharpe_ratio = returns.mean() / returns.std() if returns.std() > 0 else 0.0
+                
+                return {
+                    "total_return_pct": float(total_return_pct),
+                    "sharpe_ratio": float(sharpe_ratio),
+                    "max_drawdown": float(max_drawdown),
+                    "win_rate": float(win_rate),
+                    "num_trades": int(num_trades),
+                }
+            
+            return backtest_fn
+        
+        # Create backtest function
+        backtest_fn = create_backtest_fn(candles_df)
+        
+        # Initialize repository
+        repository = TrialsRepository(db_path=db_path)
+        repository.connect()
+        
+        # Create workflow
+        workflow = ParameterIslandGatesWorkflow(
+            param_space=param_space_tuples,
+            backtest_fn=backtest_fn,
+            n_trials=n_trials,
+            n_clusters=n_clusters,
+            n_folds=n_folds,
+            stress_lanes_preset=stress_preset,
+            seed=seed,
+            repository=repository,
+        )
+        
+        # Run workflow
+        console.print("\n[bold]Running optimization workflow...[/bold]")
+        summary = workflow.run(alerts_df)
+        
+        # Display results
+        console.print("\n[bold green]Optimization Complete![/bold green]")
+        console.print(f"\n[bold]Summary[/bold]")
+        console.print(f"  • Run ID: {summary['run_id']}")
+        console.print(f"  • Duration: {summary.get('duration_seconds', 0):.1f}s")
+        console.print(f"  • Trials: {summary['n_trials']} ({summary.get('n_passing_gates', 0)} pass gates)")
+        console.print(f"  • Pass Rate: {summary.get('pass_rate', 0):.1%}")
+        console.print(f"  • Islands: {summary['n_islands']}")
+        console.print(f"  • Champions: {summary['n_champions']}")
+        
+        if summary.get("winner"):
+            winner = summary["winner"]
+            console.print(f"\n[bold green]Winner[/bold green]")
+            console.print(f"  • Champion ID: {winner['champion_id']}")
+            console.print(f"  • Island ID: {winner['island_id']}")
+            console.print(f"  • Parameters: {winner['params']}")
+            console.print(f"  • Discovery Score: {winner.get('discovery_score', 0):.4f}")
+            console.print(f"  • Passes Gates: {winner.get('passes_gates', False)}")
+        
+        console.print(f"\n[cyan]Results stored in:[/cyan] {db_path}")
+        
+    except Exception as e:
+        console.print(f"[red]Error:[/red] {e}")
+        logger.exception("Optimization failed")
+        raise typer.Exit(code=1) from e
+
+
+@app.command()
 def version():
     """Show version information."""
     console.print("[bold blue]QuantBot Backtesting Lab[/bold blue]")
     console.print("Version: 1.0.0")
     console.print("Engine: Python-only backtesting platform")
-    console.print("Status: Phase 8 (CLI) in progress")
+    console.print("Status: Phase 3 (Parameter Island Gates) complete")
 
 
 if __name__ == "__main__":

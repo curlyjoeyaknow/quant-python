@@ -60,6 +60,7 @@ class EventLedger:
         """Initialize event ledger."""
         self.events: List[Dict[str, Any]] = []
         self._event_count = 0
+        self._seen_keys: set[str] = set()  # Track seen signal_keys for deduplication
 
     def record_fill(
         self,
@@ -190,12 +191,26 @@ class EventLedger:
         Args:
             timestamp: Event timestamp
             signal_type: Type of signal
-            signal_params: Signal parameters
+            signal_params: Signal parameters (should include 'mint' for signal_key generation)
         """
+        signal_params = signal_params or {}
+        mint = signal_params.get("mint", "")
+        
+        # Generate signal_key for deduplication: (timestamp, mint, signal_type)
+        signal_key = self._generate_signal_key(timestamp, mint, signal_type)
+        
+        # Check if this signal_key was already seen (idempotency)
+        if signal_key in self._seen_keys:
+            logger.debug(f"Skipping duplicate signal: {signal_key}")
+            return
+        
+        # Mark as seen
+        self._seen_keys.add(signal_key)
+        
         self._add_event(
             event_type=EventType.SIGNAL_FIRED,
             timestamp=timestamp,
-            params={"signal_type": signal_type, **(signal_params or {})},
+            params={"signal_type": signal_type, "signal_key": signal_key, **(signal_params)},
         )
 
     def record_partial_exit(
@@ -284,6 +299,24 @@ class EventLedger:
             params={"side": side, **(params or {})},
         )
 
+    def _generate_signal_key(self, timestamp: pd.Timestamp, mint: str, signal_type: str) -> str:
+        """Generate signal_key for deduplication.
+        
+        signal_key = (timestamp, mint, signal_type) encoded as string.
+        This ensures idempotency: same inputs produce same key.
+        
+        Args:
+            timestamp: Event timestamp
+            mint: Token mint address
+            signal_type: Signal type
+            
+        Returns:
+            String representation of signal key
+        """
+        # Use ISO format for timestamp to ensure deterministic string representation
+        timestamp_str = pd.Timestamp(timestamp).isoformat() if isinstance(timestamp, pd.Timestamp) else str(timestamp)
+        return f"{timestamp_str}|{mint}|{signal_type}"
+    
     def _add_event(
         self,
         event_type: EventType,
@@ -387,7 +420,8 @@ class EventLedger:
         
         # Add metadata to schema
         existing_metadata = table.schema.metadata or {}
-        combined_metadata = {**existing_metadata, **{k.encode(): v.encode() for k, v in file_metadata.items()}}
+        # Sort file_metadata items for deterministic ordering
+        combined_metadata = {**existing_metadata, **{k.encode(): v.encode() for k, v in sorted(file_metadata.items())}}
         table = table.replace_schema_metadata(combined_metadata)
         
         # Write to Parquet

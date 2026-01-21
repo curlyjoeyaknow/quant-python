@@ -291,7 +291,7 @@ def validate_constraints_dict(constraints_dict: Dict[str, Any]) -> ConstraintSet
         "max_drawdown_pct": ("max_drawdown", "max", "<="),
     }
 
-    for key, value in constraints_dict.items():
+    for key, value in sorted(constraints_dict.items()):
         if key in constraint_mapping:
             metric_name, constraint_type, operator = constraint_mapping[key]
             constraint_set.add(

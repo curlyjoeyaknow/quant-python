@@ -122,6 +122,77 @@ def validate_fingerprint_match(
         raise ContractValidationError(f"Failed to validate fingerprint for {file_path}: {e}") from e
 
 
+def validate_plugin_references(runspec: "RunSpec") -> bool:  # noqa: F821
+    """Validate all plugin references in RunSpec exist and are loadable.
+
+    Args:
+        runspec: RunSpec to validate
+
+    Returns:
+        True if all plugins are valid
+
+    Raises:
+        ContractValidationError: If any plugin is invalid or not found
+    """
+    from contracts.schemas import RunSpec
+    
+    errors = []
+
+    # Validate feature plugins
+    from features.base import FeaturePluginRegistry
+    for i, plugin_config in enumerate(runspec.feature_pipeline):
+        try:
+            FeaturePluginRegistry.create(
+                name=plugin_config.plugin,
+                version=plugin_config.params.get("version", "1.0.0"),
+                params=plugin_config.params,
+            )
+        except (KeyError, ValueError, TypeError) as e:
+            errors.append(f"FeaturePlugin[{i}] '{plugin_config.plugin}': {e}")
+
+    # Validate signal plugins
+    from signals.base import SignalPluginRegistry
+    for i, plugin_config in enumerate(runspec.signal_pipeline):
+        try:
+            SignalPluginRegistry.create(
+                name=plugin_config.plugin,
+                version=plugin_config.params.get("version", "1.0.0"),
+                params=plugin_config.params,
+            )
+        except (KeyError, ValueError, TypeError) as e:
+            errors.append(f"SignalPlugin[{i}] '{plugin_config.plugin}': {e}")
+
+    # Validate execution policy plugins
+    from simulator.execution.base import ExecutionPolicyPluginRegistry
+    for i, plugin_config in enumerate(runspec.execution_policy):
+        try:
+            ExecutionPolicyPluginRegistry.create(
+                name=plugin_config.plugin,
+                version=plugin_config.params.get("version", "1.0.0"),
+                params=plugin_config.params,
+            )
+        except (KeyError, ValueError, TypeError) as e:
+            errors.append(f"ExecutionPolicyPlugin[{i}] '{plugin_config.plugin}': {e}")
+
+    # Validate fill model plugin
+    from simulator.fills.base import FillModelPluginRegistry
+    try:
+        FillModelPluginRegistry.create(
+            name=runspec.fill_model.plugin,
+            version=runspec.fill_model.params.get("version", "1.0.0"),
+            params=runspec.fill_model.params,
+        )
+    except (KeyError, ValueError, TypeError) as e:
+        errors.append(f"FillModelPlugin '{runspec.fill_model.plugin}': {e}")
+
+    if errors:
+        raise ContractValidationError(
+            f"Plugin validation failed:\n" + "\n".join(f"  - {e}" for e in errors)
+        )
+
+    return True
+
+
 def validate_runspec_completeness(runspec: "RunSpec") -> bool:  # noqa: F821
     """Validate RunSpec is complete and can be used for reproduction.
 
@@ -152,6 +223,9 @@ def validate_runspec_completeness(runspec: "RunSpec") -> bool:  # noqa: F821
     # Validate seed is set (required for determinism)
     if runspec.run_meta.seed is None:
         raise ContractValidationError("RunSpec missing seed (required for determinism)")
+
+    # Validate plugin references
+    validate_plugin_references(runspec)
 
     return True
 
