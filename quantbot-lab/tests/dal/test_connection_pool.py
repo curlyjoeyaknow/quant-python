@@ -11,8 +11,12 @@ from dal.connection_pool import ConnectionPool, RetryableConnectionPool, retry_o
 
 def test_connection_pool_basic():
     """Test basic connection pool functionality."""
-    with tempfile.NamedTemporaryFile(suffix=".duckdb", delete=False) as f:
-        db_path = f.name
+    import tempfile
+    import os
+    # Create a proper temp file path without creating an empty file
+    fd, db_path = tempfile.mkstemp(suffix=".duckdb")
+    os.close(fd)  # Close file descriptor but keep path
+    os.unlink(db_path)  # Remove the file so DuckDB can create it properly
 
     try:
         pool = ConnectionPool(db_path=db_path, max_connections=2, read_only=False)
@@ -36,8 +40,12 @@ def test_connection_pool_basic():
 
 def test_connection_pool_max_connections():
     """Test that connection pool respects max connections."""
-    with tempfile.NamedTemporaryFile(suffix=".duckdb", delete=False) as f:
-        db_path = f.name
+    import tempfile
+    import os
+    # Create a proper temp file path without creating an empty file
+    fd, db_path = tempfile.mkstemp(suffix=".duckdb")
+    os.close(fd)  # Close file descriptor but keep path
+    os.unlink(db_path)  # Remove the file so DuckDB can create it properly
 
     try:
         pool = ConnectionPool(db_path=db_path, max_connections=2, read_only=False)

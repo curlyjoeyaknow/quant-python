@@ -14,12 +14,17 @@ from dal.runs_repository import RunsRepository
 
 def test_runs_repository_adapter():
     """Test RunsRepositoryAdapter."""
-    with tempfile.NamedTemporaryFile(suffix=".duckdb", delete=False) as f:
-        db_path = f.name
+    import os
+    import tempfile
+    # Create a proper temp file path without creating an empty file
+    fd, db_path = tempfile.mkstemp(suffix=".duckdb")
+    os.close(fd)  # Close file descriptor but keep path
+    os.unlink(db_path)  # Remove the file so DuckDB can create it properly
 
     try:
+        from adapters.duckdb_writer import DuckDBWriter
         repository = RunsRepository()
-        repository._client = RunsRepository._client.__class__(database_path=db_path, read_only=False)
+        repository._client = DuckDBWriter(database_path=db_path)
         repository._client.connect()
         repository._ensure_schema()
 
@@ -88,12 +93,17 @@ def test_results_repository_adapter():
 
 def test_results_sink_adapter():
     """Test ResultsSinkAdapter."""
-    with tempfile.NamedTemporaryFile(suffix=".duckdb", delete=False) as f:
-        db_path = f.name
+    import os
+    import tempfile
+    # Create a proper temp file path without creating an empty file
+    fd, db_path = tempfile.mkstemp(suffix=".duckdb")
+    os.close(fd)  # Close file descriptor but keep path
+    os.unlink(db_path)  # Remove the file so DuckDB can create it properly
 
     try:
+        from adapters.duckdb_writer import DuckDBWriter
         repository = ResultsRepository()
-        repository._client = ResultsRepository._client.__class__(database_path=db_path, read_only=False)
+        repository._client = DuckDBWriter(database_path=db_path)
         repository._client.connect()
         repository._ensure_schema()
 

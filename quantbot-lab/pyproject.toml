@@ -31,6 +31,8 @@ dependencies = [
     "rich>=13.0.0",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
+    "textual>=0.47.0",
+    "plotext>=5.2.8",
 ]
 
 [project.optional-dependencies]
@@ -87,7 +89,7 @@ addopts = [
     "--cov=artifacts",
     "--cov-report=term-missing",
     "--cov-report=html",
-    "--cov-fail-under=0",  # Will be increased as implementation progresses
+    "--cov-fail-under=90",  # Minimum 90% coverage required
     "-m", "not integration",  # Skip integration tests by default
 ]
 

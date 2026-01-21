@@ -25,23 +25,20 @@ class TestValidateParquetSchema:
 
     def test_validate_alerts_schema(self):
         """Test validating alerts schema."""
+        from materializer.schemas import get_alerts_schema
+        
         with tempfile.TemporaryDirectory() as tmpdir:
             file_path = Path(tmpdir) / "alerts.parquet"
 
-            # Create valid alerts parquet file
-            schema = pa.schema([
-                ("id", pa.string()),
-                ("caller_name", pa.string()),
-                ("mint", pa.string()),
-                ("alert_timestamp", pa.timestamp("ns", tz="UTC")),
-                ("side", pa.string()),
-            ])
+            # Use the expected schema to create valid alerts parquet file
+            schema = get_alerts_schema()
             table = pa.table({
                 "id": ["1"],
                 "caller_name": ["test"],
                 "mint": ["token1"],
                 "alert_timestamp": [pd.Timestamp.now(tz=timezone.utc)],
                 "side": ["buy"],
+                "raw_payload": [None],  # Can be None/nullable
             }, schema=schema)
             pq.write_table(table, file_path)
 
@@ -50,29 +47,22 @@ class TestValidateParquetSchema:
 
     def test_validate_ohlcv_schema(self):
         """Test validating ohlcv schema."""
+        from materializer.schemas import get_ohlcv_schema
+        
         with tempfile.TemporaryDirectory() as tmpdir:
             file_path = Path(tmpdir) / "ohlcv.parquet"
 
-            # Create valid ohlcv parquet file
-            schema = pa.schema([
-                ("timestamp", pa.timestamp("ns", tz="UTC")),
-                ("open", pa.float64()),
-                ("high", pa.float64()),
-                ("low", pa.float64()),
-                ("close", pa.float64()),
-                ("volume", pa.float64()),
-                ("interval", pa.string()),
-                ("mint", pa.string()),
-            ])
+            # Use the expected schema to create valid ohlcv parquet file
+            schema = get_ohlcv_schema()
             table = pa.table({
                 "timestamp": [pd.Timestamp.now(tz=timezone.utc)],
+                "mint": ["token1"],
                 "open": [100.0],
                 "high": [101.0],
                 "low": [99.0],
                 "close": [100.5],
                 "volume": [1000.0],
                 "interval": ["5m"],
-                "mint": ["token1"],
             }, schema=schema)
             pq.write_table(table, file_path)
 

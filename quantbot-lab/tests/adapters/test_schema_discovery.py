@@ -1,11 +1,13 @@
 """Comprehensive tests for schema discovery."""
 
 import pytest
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock, MagicMock, patch
 from datetime import datetime, timezone
 import pandas as pd
 
-from adapters.schema_discovery import SchemaDiscovery, get_clickhouse_schema, get_duckdb_schema
+# Import directly by mocking duckdb first to avoid import errors
+with patch('adapters.duckdb_reader.duckdb'):
+    from adapters.schema_discovery import SchemaDiscovery, get_clickhouse_schema, get_duckdb_schema
 
 
 class TestSchemaDiscovery:

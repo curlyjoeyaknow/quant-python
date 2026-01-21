@@ -779,6 +779,37 @@ def optimize(
 
 
 @app.command()
+def dashboard(
+    db_path: str = typer.Option("./data/alerts.duckdb", "--db-path", help="Path to DuckDB database"),
+):
+    """Launch interactive TUI dashboard.
+    
+    The dashboard provides:
+    - Overview of recent runs and optimizations
+    - Leaderboard for optimization results
+    - Live progress monitoring
+    - Detailed metrics and visualizations
+    
+    Example:
+        quantbot dashboard
+        quantbot dashboard --db-path ./data/optimization.duckdb
+    """
+    try:
+        from cli.tui.app import run_tui
+        
+        console.print("[bold blue]Launching QuantBot Dashboard...[/bold blue]")
+        run_tui(db_path=db_path)
+    
+    except ImportError as e:
+        console.print("[red]Error:[/red] TUI dependencies not installed")
+        console.print("Install with: pip install textual plotext")
+        raise typer.Exit(code=1) from e
+    except Exception as e:
+        console.print(f"[red]Error launching dashboard:[/red] {e}")
+        raise typer.Exit(code=1) from e
+
+
+@app.command()
 def version():
     """Show version information."""
     console.print("[bold blue]QuantBot Backtesting Lab[/bold blue]")

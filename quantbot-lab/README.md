@@ -34,6 +34,9 @@ pip install -e ".[dev]"
 # Run a backtest
 backtest run --from 2024-01-01 --to 2024-01-31 --caller my_caller
 
+# Launch interactive dashboard (NEW!)
+quantbot dashboard
+
 # View results
 backtest results list
 backtest results show <runspec-id>
@@ -41,6 +44,30 @@ backtest results show <runspec-id>
 # Compare runs
 backtest results compare <runspec-id-1> <runspec-id-2>
 ```
+
+## 🎨 Interactive Dashboard
+
+QuantBot Lab now includes a comprehensive **Text User Interface (TUI)** for real-time monitoring and visualization:
+
+```bash
+# Launch the interactive dashboard
+quantbot dashboard
+
+# Or with custom database path
+quantbot dashboard --db-path ./data/optimization.duckdb
+```
+
+**Features:**
+- 📊 **Dashboard**: System overview with real-time metrics
+- 🏃 **Runs List**: Browse and filter backtest runs with detailed views
+- 🏆 **Leaderboard**: Rankings of optimization champions and trials
+- 🎯 **Optimization Monitor**: Live progress tracking with auto-refresh
+
+**Keyboard Shortcuts:**
+- `d` - Dashboard | `r` - Runs | `l` - Leaderboard | `o` - Optimization
+- `F5` - Refresh | `q` - Quit
+
+See [TUI Quick Start Guide](docs/TUI_QUICK_START.md) for detailed documentation.
 
 ## Project Structure
 

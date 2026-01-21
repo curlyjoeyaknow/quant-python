@@ -59,6 +59,11 @@ class ExecutionPolicyExecutor:
             try:
                 events = plugin.execute(state, candle, signals)
                 
+                # Handle None or empty list
+                if events is None:
+                    logger.warning(f"Plugin {plugin.name} returned None, treating as empty list")
+                    events = []
+                
                 if events:
                     logger.debug(
                         f"Plugin {plugin.name} generated {len(events)} event(s): "

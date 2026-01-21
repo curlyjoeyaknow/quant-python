@@ -95,12 +95,16 @@ class SimulatorTimeFence:
         """Get current features (no lookahead).
         
         Returns:
-            Current features as Series
+            Current row as Series (includes both candles and features).
+            This returns the combined row from TimeFenceContext which merges
+            candles and features together.
         
         Raises:
             TimeFenceError: If trying to access future data
         """
         self.validate_no_lookahead("get_current_features")
+        # Note: current_row returns combined candles + features row
+        # This is the intended behavior - plugins need access to both
         return self._context.current_row
     
     def get_window(self, window_size: int, columns: Optional[list[str]] = None) -> pd.DataFrame:

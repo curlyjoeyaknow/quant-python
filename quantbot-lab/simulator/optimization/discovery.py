@@ -259,6 +259,7 @@ class DiscoveryPhase:
         self,
         alerts_df: pd.DataFrame,
         run_id: Optional[str] = None,
+        progress_callback: Optional[callable] = None,
     ) -> List[TrialResult]:
         """Run discovery phase.
 
@@ -283,6 +284,10 @@ class DiscoveryPhase:
         for trial_idx, params in enumerate(param_samples):
             trial_id = f"{self.run_id}_trial_{trial_idx:04d}"
             logger.info(f"Trial {trial_idx + 1}/{self.n_trials}: {params}")
+
+            # Call progress callback if provided
+            if progress_callback:
+                progress_callback()
 
             try:
                 # Run walk-forward validation

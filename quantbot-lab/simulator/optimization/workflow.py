@@ -107,6 +107,7 @@ class ParameterIslandGatesWorkflow:
         self,
         alerts_df: pd.DataFrame,
         run_id: Optional[str] = None,
+        progress_callback: Optional[callable] = None,
     ) -> Dict[str, Any]:
         """Run complete Parameter Island Gates Workflow.
 
@@ -162,7 +163,7 @@ class ParameterIslandGatesWorkflow:
             logger.info("=" * 60)
             logger.info("PHASE 1: DISCOVERY")
             logger.info("=" * 60)
-            self.trials = self.discovery.run(alerts_df, run_id=self.run_id)
+            self.trials = self.discovery.run(alerts_df, run_id=self.run_id, progress_callback=progress_callback)
             passing_trials = [t for t in self.trials if t.passes_gates]
             logger.info(
                 f"Discovery complete: {len(self.trials)} trials, "

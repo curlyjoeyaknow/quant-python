@@ -84,7 +84,7 @@ class SnapshotManager:
         metadata = table.schema.metadata or {}
         metadata[b"snapshot_id"] = snapshot_id.encode("utf-8")
         metadata[b"snapshot_type"] = snapshot_type.encode("utf-8")
-        metadata[b"created_at"] = datetime.utcnow().isoformat().encode("utf-8")
+        metadata[b"created_at"] = datetime.now(timezone.utc).isoformat().encode("utf-8")
         table = table.replace_schema_metadata(metadata)
 
         pq.write_table(table, snapshot_file, compression="snappy", write_statistics=True)

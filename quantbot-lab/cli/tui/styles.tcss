@@ -1,0 +1,427 @@
+/* QuantBot Lab TUI Styles */
+
+/* Global Styles */
+Screen {
+    background: $surface;
+    overflow-y: auto;
+}
+
+/* Header and Footer */
+Header {
+    dock: top;
+    height: 3;
+    background: $primary;
+    color: $text;
+    content-align: center middle;
+}
+
+Footer {
+    dock: bottom;
+    height: 1;
+    background: $panel;
+}
+
+/* Section Headers */
+.section-header {
+    height: auto;
+    padding: 1 2;
+    background: $panel;
+    color: $accent;
+    text-style: bold;
+}
+
+/* Metric Cards */
+.metric-card {
+    border: solid $primary;
+    padding: 1 2;
+    margin: 1;
+    height: auto;
+    min-width: 20;
+    background: $surface-darken-1;
+}
+
+.metric-label {
+    color: $text-muted;
+    text-style: italic;
+}
+
+.metric-value {
+    color: $success;
+    text-style: bold;
+    text-align: center;
+}
+
+/* Metrics Grid */
+#metrics-grid {
+    grid-size: 4 1;
+    grid-gutter: 1 1;
+    padding: 1 2;
+    height: auto;
+}
+
+#live-metrics-grid {
+    grid-size: 3 2;
+    grid-gutter: 1 1;
+    padding: 1 2;
+    height: auto;
+}
+
+/* Tables */
+DataTable {
+    height: auto;
+    max-height: 20;
+    border: solid $primary;
+    margin: 1 2;
+}
+
+DataTable > .datatable--header {
+    background: $primary;
+    color: $text;
+    text-style: bold;
+}
+
+DataTable > .datatable--cursor {
+    background: $primary 30%;
+}
+
+/* Filters and Controls */
+#filters-bar, #leaderboard-controls, #monitor-controls {
+    height: auto;
+    padding: 1 2;
+    background: $panel;
+    align: left middle;
+}
+
+.filter-label, .control-label {
+    padding: 0 2;
+    color: $text-muted;
+}
+
+Button {
+    margin: 0 1;
+}
+
+/* Panels */
+#run-details, #leaderboard-details, #run-monitor-panel {
+    border: solid $primary;
+    padding: 1 2;
+    margin: 1 2;
+    height: auto;
+    max-height: 30;
+    background: $surface-darken-1;
+}
+
+#details-content, #monitor-content {
+    padding: 1;
+}
+
+/* Monitor Layout */
+#monitor-layout {
+    height: auto;
+    padding: 1 2;
+}
+
+#runs-panel {
+    width: 40%;
+    border: solid $primary;
+    padding: 1;
+    margin-right: 1;
+}
+
+#run-monitor-panel {
+    width: 60%;
+}
+
+/* Phase Progress */
+.phase-progress {
+    border: solid $accent;
+    padding: 1 2;
+    margin: 1 2;
+    height: auto;
+    background: $surface-darken-1;
+}
+
+.phase-name {
+    color: $accent;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+.phase-status {
+    margin-top: 1;
+    text-align: center;
+}
+
+#phases-container {
+    padding: 1 2;
+    height: auto;
+}
+
+/* Progress Bars */
+ProgressBar {
+    margin: 1 0;
+}
+
+ProgressBar > .bar--bar {
+    color: $success;
+}
+
+ProgressBar > .bar--complete {
+    color: $success;
+}
+
+ProgressBar > .bar--indeterminate {
+    color: $warning;
+}
+
+/* Status Colors */
+.status-running {
+    color: $warning;
+    text-style: bold;
+}
+
+.status-complete {
+    color: $success;
+    text-style: bold;
+}
+
+.status-failed {
+    color: $error;
+    text-style: bold;
+}
+
+.status-pending {
+    color: $text-muted;
+}
+
+/* Custom Widgets */
+.metric-display {
+    border: solid $primary;
+    padding: 1 2;
+    margin: 1;
+    height: auto;
+    min-width: 15;
+    background: $surface-darken-1;
+}
+
+.metric-unit {
+    color: $text-muted;
+    margin-left: 1;
+}
+
+.metric-trend {
+    text-align: center;
+    margin-top: 1;
+}
+
+.trend-up {
+    color: $success;
+}
+
+.trend-down {
+    color: $error;
+}
+
+.status-indicator {
+    padding: 0 1;
+}
+
+.progress-card {
+    border: solid $primary;
+    padding: 1 2;
+    margin: 1;
+    height: auto;
+    background: $surface-darken-1;
+}
+
+.card-title {
+    color: $accent;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+.card-footer {
+    margin-top: 1;
+    align: left middle;
+}
+
+.info-panel {
+    border: solid $accent;
+    padding: 1 2;
+    margin: 1;
+    height: auto;
+    background: $surface-darken-1;
+}
+
+.panel-title {
+    margin-bottom: 1;
+}
+
+.info-row {
+    height: auto;
+    padding: 0 1;
+}
+
+.info-key {
+    width: 40%;
+    color: $text-muted;
+}
+
+.info-value {
+    width: 60%;
+    color: $text;
+}
+
+/* Scrollable Containers */
+ScrollableContainer {
+    height: auto;
+    border: solid $primary;
+    padding: 1;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 100) {
+    #metrics-grid {
+        grid-size: 2 2;
+    }
+    
+    #live-metrics-grid {
+        grid-size: 2 3;
+    }
+    
+    #runs-panel {
+        width: 100%;
+        margin-bottom: 1;
+    }
+    
+    #run-monitor-panel {
+        width: 100%;
+    }
+}
+
+/* Tabbed Content */
+TabbedContent {
+    height: 100%;
+}
+
+TabPane {
+    padding: 0;
+}
+
+Tabs {
+    background: $panel;
+}
+
+Tab {
+    background: $panel;
+    color: $text-muted;
+}
+
+Tab.-active {
+    background: $primary;
+    color: $text;
+    text-style: bold;
+}
+
+/* Animation for Progress */
+@keyframes pulse {
+    0% { opacity: 1.0; }
+    50% { opacity: 0.7; }
+    100% { opacity: 1.0; }
+}
+
+.status-running {
+    animation: pulse 2s infinite;
+}
+
+/* Highlight Colors */
+.highlight-good {
+    color: $success;
+    text-style: bold;
+}
+
+.highlight-warning {
+    color: $warning;
+    text-style: bold;
+}
+
+.highlight-bad {
+    color: $error;
+    text-style: bold;
+}
+
+/* Table Row Hover */
+DataTable:hover {
+    border: solid $accent;
+}
+
+/* Button Variants */
+Button.primary {
+    background: $primary;
+    color: $text;
+}
+
+Button.success {
+    background: $success;
+    color: $text;
+}
+
+Button.warning {
+    background: $warning;
+    color: $text;
+}
+
+Button.error {
+    background: $error;
+    color: $text;
+}
+
+Button:hover {
+    background: $accent;
+    text-style: bold;
+}
+
+/* Input Fields */
+Input {
+    border: solid $primary;
+    background: $surface-darken-1;
+    color: $text;
+}
+
+Input:focus {
+    border: solid $accent;
+}
+
+/* Loading Indicators */
+.loading {
+    text-align: center;
+    color: $warning;
+    text-style: italic;
+}
+
+/* Error Messages */
+.error-message {
+    color: $error;
+    text-style: bold;
+    padding: 1 2;
+    border: solid $error;
+    background: $error 20%;
+}
+
+/* Success Messages */
+.success-message {
+    color: $success;
+    text-style: bold;
+    padding: 1 2;
+    border: solid $success;
+    background: $success 20%;
+}
+
+/* Info Messages */
+.info-message {
+    color: $accent;
+    padding: 1 2;
+    border: solid $accent;
+    background: $accent 20%;
+}
+

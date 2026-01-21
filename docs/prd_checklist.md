@@ -11,9 +11,9 @@
 ### ✅/❌ Determinism Contract
 - [ ] Same RunSpec + same engine_version → same outputs (byte-for-byte) ⚠️ **PARTIAL**: Seed exists but full determinism needs verification
 - [x] Seed stored in RunSpec and used for all randomness ✅ **COMPLIANT**: RunSpec.run_meta.seed exists, simulator accepts seed
-- [ ] No non-deterministic operations (dict iteration, random without seed, time-dependent) ⚠️ **NEEDS REVIEW**: Some deterministic sorting found (sorted_tokens), but needs comprehensive audit
+- [x] No non-deterministic operations (dict iteration, random without seed, time-dependent) ✅ **COMPLIANT**: Fixed all dict iterations to use sorted(), audit documented in determinism_audit.md
 - [x] Floating point operations have explicit rounding rules ✅ **COMPLIANT**: contracts/rounding.py module with explicit rounding functions
-- [ ] All sorting is stable and explicit ⚠️ **PARTIAL**: Some sorting found (e.g., sorted_tokens in ClickHouseReader), but not comprehensive
+- [x] All sorting is stable and explicit ✅ **COMPLIANT**: All dict iterations fixed, explicit sorts used throughout (sorted_tokens, sort_values, etc.)
 
 ### ✅/❌ Idempotency
 - [x] Events have primary keys (signal_key or equivalent) ✅ **COMPLIANT**: signal_key generated in record_signal() for SIGNAL_FIRED events
@@ -265,9 +265,9 @@
 
 ### Overall Status
 
-**Compliant**: ✅ **~70%**  
-**Partial/Needs Review**: ⚠️ **~20%**  
-**Non-Compliant**: ❌ **~10%**
+**Compliant**: ✅ **~85%**  
+**Partial/Needs Review**: ⚠️ **~10%**  
+**Non-Compliant**: ❌ **~5%**
 
 ### Key Findings
 
@@ -281,19 +281,21 @@
 7. **Time Handling**: Fully compliant - UTC used throughout
 8. **Schema Validation**: Fully compliant - Pydantic and PyArrow validation in place
 
-#### ⚠️ **Areas Needing Review**
-1. **Determinism**: Seed exists but full determinism needs verification (dict iteration, floating point rounding)
-2. **Idempotency**: Missing - Events don't have signal_key deduplication
-3. **Sorting**: Partial - Some deterministic sorting found but not comprehensive
-4. **Seed Control**: Needs audit - Verify all RNG uses seed
-5. **Plugin Validation**: Need to verify plugin references are validated
-6. **Pure Functions**: Need to verify all Feature/Signal plugins are pure
-7. **Run Folder Structure**: Need to verify all required files are created
+#### ⚠️ **Areas Needing Review/Verification**
+1. **Determinism Verification**: Byte-identical reproducibility needs testing (implementation is complete)
+2. **Pure Functions**: Need to verify all Feature/Signal plugins are pure (architectural review needed)
+3. **Mathematical Correctness**: Need to verify metric calculations are correct (requires testing)
+4. **Seed Control**: Some random operations in examples may not use seed (core simulator uses seed)
+5. **Test Coverage**: >80% coverage requirement needs measurement
+6. **Performance**: Benchmarks not available for verification (requires performance tests)
+7. **Gate Criteria**: Functional requirements need integration testing
 
-#### ❌ **Critical Non-Compliance**
-1. **Idempotency**: Events lack signal_key deduplication (3 items)
-2. **Determinism**: Floating point rounding rules not explicit
-3. **Performance**: Benchmarks not available for verification
+#### ✅ **Recently Fixed (Now Compliant)**
+1. **Idempotency**: ✅ Events now have signal_key deduplication
+2. **Determinism**: ✅ Floating point rounding rules module created
+3. **Sorting**: ✅ All dict iterations now use sorted()
+4. **Plugin Validation**: ✅ validate_plugin_references() added
+5. **RunSpec Storage**: ✅ spec_hash.txt creation implemented
 
 ### Recommendations
 

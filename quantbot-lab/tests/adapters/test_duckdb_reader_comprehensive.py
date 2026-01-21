@@ -179,7 +179,7 @@ class TestDuckDBReaderComprehensive:
         reader = DuckDBReader()
         reader.connect()
         
-        with pytest.raises(ValueError, match="Only SELECT queries"):
+        with pytest.raises(ValueError, match="forbidden keyword"):
             reader.query_alerts("UPDATE alerts SET col1=1")
 
     @patch('adapters.duckdb_reader.duckdb.connect')
