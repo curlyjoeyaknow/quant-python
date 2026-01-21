@@ -262,7 +262,7 @@ def validate_run_folder(run_folder: Path, strict: bool = True) -> bool:
 
 
 def create_runspec_json(runspec: RunSpec, output_path: Path) -> None:
-    """Create runspec.json file.
+    """Create runspec.json file and spec_hash.txt.
 
     Args:
         runspec: RunSpec object
@@ -277,6 +277,22 @@ def create_runspec_json(runspec: RunSpec, output_path: Path) -> None:
         json.dump(runspec_dict, f, indent=2, default=str)
 
     logger.info(f"Created runspec.json: {output_path}")
+    
+    # Create spec_hash.txt (hash of runspec.json content)
+    import hashlib
+    
+    # Read the file we just wrote to get exact bytes
+    with open(output_path, "rb") as f:
+        content = f.read()
+    
+    spec_hash = hashlib.sha256(content).hexdigest()
+    
+    # Write spec_hash.txt in same directory
+    spec_hash_path = output_path.parent / "spec_hash.txt"
+    with open(spec_hash_path, "w") as f:
+        f.write(spec_hash)
+    
+    logger.info(f"Created spec_hash.txt: {spec_hash_path} (hash: {spec_hash[:16]}...)")
 
 
 def load_runspec_json(runspec_path: Path) -> RunSpec:

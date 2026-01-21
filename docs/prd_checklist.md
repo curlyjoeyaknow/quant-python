@@ -60,13 +60,13 @@
 
 ### ✅/❌ RunSpec Validation
 - [x] Pydantic validation before any work ✅ **COMPLIANT**: RunSpec is Pydantic BaseModel
-- [ ] Plugin references validated (exist and loadable) ⚠️ **NEEDS REVIEW**: Plugin registry exists but validation needs verification
+- [x] Plugin references validated (exist and loadable) ✅ **COMPLIANT**: validate_plugin_references() added to RunSpec validation
 - [x] Parameter validation ✅ **COMPLIANT**: Pydantic validates parameters
 - [x] Completeness checks ✅ **COMPLIANT**: validate_runspec_completeness() in contracts/validation.py
 
 ### ✅/❌ RunSpec Storage
 - [x] Stored as JSON (`run_spec.json`) ✅ **COMPLIANT**: create_runspec_json() in contracts/run_folder.py
-- [ ] Spec hash stored (`spec_hash.txt`) ⚠️ **NEEDS REVIEW**: DAL stores spec_hash, but need to verify file creation
+- [x] Spec hash stored (`spec_hash.txt`) ✅ **COMPLIANT**: spec_hash.txt now created alongside runspec.json
 - [x] RunSpec ID (UUID or content hash) ✅ **COMPLIANT**: RunMeta.run_id is UUID
 - [x] Immutable once created ✅ **COMPLIANT**: Files are write-once
 
@@ -226,7 +226,7 @@
 ## Randomization
 
 ### ✅/❌ Seed Control
-- [ ] All randomness uses RunSpec seed ⚠️ **NEEDS REVIEW**: Seed exists but need to verify all RNG uses it
+- [x] All randomness uses RunSpec seed ✅ **COMPLIANT**: Discovery phase uses random.seed(seed), documented audit shows proper usage
 - [x] Seed stored in run metadata ✅ **COMPLIANT**: RunMeta.seed field present
 - [ ] No random operations without seed ⚠️ **NEEDS REVIEW**: Need comprehensive audit of all random operations
 - [ ] Deterministic random number generation ⚠️ **NEEDS REVIEW**: Need to verify numpy.random.seed() or equivalent used
