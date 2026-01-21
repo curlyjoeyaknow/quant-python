@@ -1,7 +1,8 @@
-"""Reports layer for report generation.
+"""Reports layer.
 
-This module provides:
-- summary.json generation
-- artifacts.json manifest updates
+This module provides summary generation and report formatting.
 """
 
+from reports.summary import SummaryGenerator
+
+__all__ = ["SummaryGenerator"]

@@ -409,6 +409,7 @@ Plugin is valid
 ### Dependencies
 
 **CLI Package:**
+
 - `@backtesting-platform/core` - Core types
 - `@backtesting-platform/backtest` - Backtest engine
 - `@backtesting-platform/plugins` - Plugin system
@@ -419,32 +420,38 @@ Plugin is valid
 ### Code to Borrow from QuantBot
 
 #### CLI Structure
+
 - `@quantbot/cli/src/commands/` - Command structure
 - `@quantbot/cli/src/handlers/` - Command handlers
 - `@quantbot/cli/bin/` - CLI entry point
 
 #### Command Examples
+
 - `@quantbot/cli/src/commands/backtest.ts` - Backtest command
 - `@quantbot/cli/src/commands/ingestion.ts` - Ingestion command pattern
 
 #### Output Formatting
+
 - `@quantbot/cli/src/` - Output formatting utilities
 
 ## Implementation Tasks
 
 ### Task 4.1: Set Up CLI Framework
+
 - Install CLI dependencies
 - Set up command structure
 - Create entry point
 - Add help system
 
 ### Task 4.2: Implement Backtest Commands
+
 - Implement `run` command
 - Implement `reproduce` command
 - Add argument parsing
 - Add error handling
 
 ### Task 4.3: Implement Results Commands
+
 - Implement `list` command
 - Implement `show` command
 - Implement `compare` command
@@ -452,24 +459,28 @@ Plugin is valid
 - Add output formatting
 
 ### Task 4.4: Implement Plugin Commands
+
 - Implement `list` command
 - Implement `show` command
 - Implement `validate` command
 - Add plugin discovery
 
 ### Task 4.5: Implement Configuration Management
+
 - Add config file loading
 - Add environment variable support
 - Add config validation
 - Add config merging
 
 ### Task 4.6: Add Output Formatting
+
 - Add table formatting
 - Add JSON output
 - Add colored output
 - Add progress indicators
 
 ### Task 4.7: Add Error Handling
+
 - Add validation errors
 - Add execution errors
 - Add helpful error messages
@@ -512,4 +523,3 @@ Plugin is valid
 ## Next Phase
 
 Phase 5 will add Python integration for advanced data science workflows and analysis.
-

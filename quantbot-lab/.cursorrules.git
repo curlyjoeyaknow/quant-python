@@ -1,0 +1,60 @@
+# Git Commit and Branch Management Rules
+
+## Commit Frequency
+- **Commit regularly**: Every time a feature is added, a bug is fixed, or meaningful progress is made
+- **Commit atomic changes**: Each commit should represent a single logical change
+- **Never accumulate large changes**: Prefer multiple small commits over one large commit
+
+## Branch Strategy
+- **Feature branches**: All new work MUST be done on feature branches
+- **Branch naming**: Use descriptive names (e.g., `feature/schema-discovery`, `fix/clickhouse-connection`)
+- **Never commit directly to `main` or `integration` branches**
+
+## Integration Workflow
+1. **Create feature branch** from `integration` branch:
+   ```bash
+   git checkout integration
+   git pull
+   git checkout -b feature/your-feature-name
+   ```
+
+2. **Commit frequently** as you develop the feature
+
+3. **Integrate back to `integration` ASAP**:
+   - Once feature is complete and tested locally
+   - Create pull request or merge directly to `integration` branch
+   - Do NOT wait for multiple features to accumulate
+
+4. **Merge to `main`**:
+   - Only after `integration` branch is green (all tests pass)
+   - Only merge stable, tested code to `main`
+   - `main` should always be in a deployable state
+
+## Versioning Requirements
+- **Every commit MUST include version bumps** for affected features and/or packages
+- **Version format**: Use semantic versioning (MAJOR.MINOR.PATCH)
+- **When to bump**:
+  - `MAJOR`: Breaking changes or major feature additions
+  - `MINOR`: New features, enhancements (backward compatible)
+  - `PATCH`: Bug fixes, small improvements
+- **Where to version**:
+  - Package version: Update in `pyproject.toml` or `setup.py`
+  - Feature versions: Track in feature-specific version files or module `__version__` attributes
+- **Version bump must be part of the commit**: Never commit code changes without corresponding version bumps
+
+## Commit Messages
+- Use clear, descriptive commit messages
+- Format: `type: brief description` (e.g., `feat: add schema discovery for ClickHouse`)
+- Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`
+- Include version information in commit message when significant (e.g., `feat: add schema discovery (v1.2.0)`)
+- Include context in the message body if needed
+
+## Enforcement
+Before committing:
+1. Verify you're on a feature branch (not `main` or `integration`)
+2. Ensure changes are tested locally
+3. **Bump version(s)** for affected features/packages
+4. Commit with a clear message (include version info if significant)
+5. Push feature branch and integrate to `integration` branch promptly
+6. Only merge to `main` when `integration` is stable and green
+

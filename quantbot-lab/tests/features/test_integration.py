@@ -7,6 +7,9 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+# Import plugins to ensure they're registered
+import features.plugins  # noqa: F401
+
 from contracts.schemas import PluginConfig
 from features.executor import FeaturePipelineExecutor
 from features.paths import PathMetricsComputer

@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: quantbot-clickhouse-test
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      CLICKHOUSE_DB: test_db
+      CLICKHOUSE_USER: test_user
+      CLICKHOUSE_PASSWORD: test_password
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse-test-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  duckdb:
+    # DuckDB is file-based, so we just need a volume for test data
+    # Tests will create DuckDB files directly
+    image: alpine:latest
+    container_name: quantbot-duckdb-test
+    volumes:
+      - duckdb-test-data:/data
+    command: tail -f /dev/null
+
+volumes:
+  clickhouse-test-data:
+  duckdb-test-data:
+

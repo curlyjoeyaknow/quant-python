@@ -1,0 +1,41 @@
+# Documentation Rules
+
+## Location
+- **ALL documentation files MUST be placed in the `docs/` folder**
+- **NEVER create markdown files in the project root** (except README.md, LICENSE, and project configuration files)
+
+## Acceptable Documentation Types
+Only create documentation files for:
+- **User-facing guides**: How to use features, APIs, or components
+- **Architecture documentation**: System design, decisions, and technical deep-dives
+- **API references**: Function/class documentation for developers
+- **Configuration guides**: Setup, configuration, and deployment instructions
+
+## Prohibited Documentation Types
+**DO NOT create**:
+- Status/completion reports (`*_COMPLETE.md`, `*_STATUS.md`, `*_COMPLETION.md`)
+- Victory/celebration documents (`*_ACHIEVEMENT.md`, `*_FINAL.md`, `*_SUMMARY.md`)
+- Phase completion reports (`PHASE_*_COMPLETION_STATUS.md`, `PHASE_*_COMPREHENSIVE_REVIEW.md`)
+- Progress tracking documents (`*_PROGRESS.md`, `*_HANDOFF.md`)
+- Test coverage reports (use proper reporting tools instead)
+- Gap analysis documents (`*_GAPS.md`)
+
+## Documentation Format
+- Use clear, descriptive filenames (e.g., `SCHEMA_DISCOVERY_ARCHITECTURE.md`, not `SCHEMA_DISCOVERY_COMPLETE.md`)
+- Include a clear title and purpose statement at the top
+- Structure with proper headings and sections
+- Keep documentation focused and actionable
+
+## Exceptions
+The following files are allowed in root:
+- `README.md` - Project overview and quick start
+- `TODO.md` - Task tracking
+- `ACTIVITY.md` - Activity log (if needed)
+
+## Enforcement
+Before creating any markdown file:
+1. Verify it belongs in `docs/` folder
+2. Confirm it's not a status/completion/victory document
+3. Ensure it provides lasting value to users or developers
+4. If unsure, prefer updating existing documentation over creating new files
+

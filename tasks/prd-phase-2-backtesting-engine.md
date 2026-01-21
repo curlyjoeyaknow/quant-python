@@ -387,6 +387,7 @@ function ensureDeterminism(context: DeterministicContext): void {
 ### Dependencies
 
 **Backtest Package:**
+
 - `@backtesting-platform/core` - Core types and ports
 - `@backtesting-platform/storage` - Data adapters
 - `luxon` - Date/time
@@ -395,27 +396,33 @@ function ensureDeterminism(context: DeterministicContext): void {
 ### Code to Borrow from QuantBot
 
 #### Execution Orchestration
+
 - `@quantbot/backtest/src/runPathOnly.ts` - Path-only execution
 - `@quantbot/backtest/src/runPolicyBacktest.ts` - Policy execution
 - `@quantbot/backtest/src/plan.ts` - Backtest planning
 
 #### Simulation Engine
+
 - `@quantbot/simulation/src/backtest/runPathOnly.ts` - Path metrics calculation
 - `@quantbot/simulation/src/backtest/runPolicyBacktest.ts` - Policy execution
 - `@quantbot/simulation/src/backtest/path-metrics.ts` - Path metrics
 
 #### Strategy Execution
+
 - `@quantbot/backtest/src/policies/policy-executor.ts` - Policy execution logic
 - `@quantbot/backtest/src/policies/risk-policy.ts` - Policy types
 
 #### Metrics Calculation
+
 - `@quantbot/analytics/src/` - Analytics and metrics calculations
 
 #### Result Storage
+
 - `@quantbot/backtest/src/reporting/backtest-results-duckdb.ts` - DuckDB storage
 - `@quantbot/backtest/src/types.ts` - Type definitions
 
 #### Determinism
+
 - `@quantbot/core/src/determinism.ts` - Determinism utilities
 - `@quantbot/core/src/seed-manager.ts` - Seed management
 - `@quantbot/core/src/ports/clockPort.ts` - Clock port
@@ -423,36 +430,43 @@ function ensureDeterminism(context: DeterministicContext): void {
 ## Implementation Tasks
 
 ### Task 2.1: Create Backtest Executor
+
 - Implement BacktestExecutor interface
 - Orchestrate execution flow
 - Handle errors and validation
 
 ### Task 2.2: Implement Strategy Executor
+
 - Create StrategyExecutor
 - Implement entry/exit rule evaluation
 - Handle position tracking
 
 ### Task 2.3: Create Causal Iterator
+
 - Implement CausalCandleIterator
 - Validate no future data access
 - Provide historical context
 
 ### Task 2.4: Implement Trade Simulation
+
 - Create trade simulation logic
 - Handle entry/exit signals
 - Calculate P&L and fees
 
 ### Task 2.5: Implement Metrics Calculation
+
 - Create metrics calculation functions
 - Validate calculations
 - Handle edge cases (no trades, etc.)
 
 ### Task 2.6: Implement Result Storage
+
 - Create DuckDB schema
 - Implement storage adapters
 - Add result querying
 
 ### Task 2.7: Add Determinism
+
 - Integrate ClockPort
 - Add input validation/hashing
 - Ensure idempotency
@@ -494,4 +508,3 @@ function ensureDeterminism(context: DeterministicContext): void {
 ## Next Phase
 
 Phase 3 will implement the plugin system that allows strategies to be defined as plugins rather than hardcoded.
-

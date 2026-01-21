@@ -225,7 +225,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 - **FeaturePlugin Interface**:
   - **Input**: Candles table (+ optional prior computed features)
   - **Output**: Candles table with new feature columns (no mutation of existing columns)
-  - **Rules**: 
+  - **Rules**:
     - Pure functions (no I/O, no globals)
     - No future rows access (enforced via Time Fence API)
     - Immutable: cannot modify existing columns
@@ -257,7 +257,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 - **SignalPlugin Interface**:
   - **Input**: Candles+features at current timestamp, plus current timestamp context
   - **Output**: Discrete signals/events (ENTER, EXIT, SET_STOP, TRAIL_UPDATE, REENTER_ARM, etc.)
-  - **Rules**: 
+  - **Rules**:
     - Must be derivable from information available at that time
     - Pure functions (no I/O, no globals)
     - No future data access (enforced via Time Fence API)
@@ -270,6 +270,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 
 - **Description**: Walk through candles chronologically and apply strategy pipeline deterministically
 - **Process** (game engine style):
+
   ```
   For each candle t:
     1. Gather candle row (O/H/L/C/V)
@@ -279,6 +280,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
     5. Update position state
     6. Record events to events.parquet
   ```
+
 - **Properties**:
   - Deterministic (seed-controlled randomness only)
   - Single-threaded by default
@@ -304,7 +306,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 - **ExecutionPolicyPlugin Interface**:
   - **Input**: Current position state + candle + active signals
   - **Output**: Trade events (fills, stop changes, partial exits)
-  - **Rules**: 
+  - **Rules**:
     - Deterministic
     - Well-defined ordering if multiple signals occur (priority list)
     - Pure functions (no I/O, no globals)
@@ -323,7 +325,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 - **FillModelPlugin Interface**:
   - **Input**: Order intent + candle (OHLC)
   - **Output**: Fill price/qty (deterministic)
-  - **Rules**: 
+  - **Rules**:
     - No randomness unless seeded
     - Deterministic
   - **Default Model** (v1):
@@ -413,6 +415,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 
 - **Description**: Define RunSpec as a complete pipeline graph (everything needed to reproduce a run)
 - **RunSpec Structure** (Pipeline Graph):
+
   ```json
   {
     "run_meta": {
@@ -466,6 +469,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
     }
   }
   ```
+
 - **RunSpec Responsibilities**: Must fully determine:
   - Data selection (universe, time range)
   - Strategy behavior (feature pipeline, signal pipeline, execution policy)
@@ -500,6 +504,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 ### Plugin System Architecture
 
 #### FR-16: Plugin Type System
+
 - **Description**: Define explicit plugin types with strict interfaces
 - **Plugin Categories**:
   1. **FeaturePlugin**: Add feature columns to candles
@@ -519,6 +524,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
   - Plugin dependencies validated before execution
 
 #### FR-17: Time Fence API
+
 - **Description**: Guardrail API that physically prevents plugins from accessing future data
 - **Interface**:
   - Plugins receive a context object that only exposes:
@@ -538,6 +544,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 
 - **Description**: Every run must produce a self-contained folder structure
 - **Structure**:
+
   ```
   runs/
     <run_id>/
@@ -563,6 +570,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
       logs/
         run.log              # Execution log
   ```
+
 - **Principle**: If it's not in the run folder, it doesn't exist. Each run folder is a self-contained truth capsule.
 - **Validation**: Verify folder structure matches contract before run completion
 
@@ -599,8 +607,10 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
 ### Run Folder Contract
 
 #### FR-20: Run Folder Structure (Hard Requirement)
+
 - **Description**: Every run must produce a self-contained folder structure
 - **Structure**:
+
   ```
   runs/
     <run_id>/
@@ -626,6 +636,7 @@ The platform lives or dies by its **contracts, not code**. Contracts define:
       logs/
         run.log              # Execution log
   ```
+
 - **Principle**: If it's not in the run folder, it doesn't exist. Each run folder is a self-contained truth capsule.
 - **Validation**: Verify folder structure matches contract before run completion
 
@@ -710,6 +721,7 @@ The platform is built on **contracts, not code**. Contracts define the interface
 ### Input Contracts
 
 #### alerts.parquet
+
 - **Format**: Apache Parquet file
 - **Schema**: Explicit schema definition (stored in artifacts.json)
 - **Fingerprint**: SHA256 hash of file contents
@@ -718,6 +730,7 @@ The platform is built on **contracts, not code**. Contracts define the interface
 - **Validation**: Schema validation on read, fingerprint validation on use
 
 #### ohlcv.parquet
+
 - **Format**: Apache Parquet file
 - **Schema**: Explicit schema definition (stored in artifacts.json)
 - **Fingerprint**: SHA256 hash of file contents
@@ -744,6 +757,7 @@ The platform is built on **contracts, not code**. Contracts define the interface
 ### Output Contracts
 
 #### trades.parquet
+
 - **Format**: Apache Parquet file
 - **Schema**: Explicit schema definition
 - **Fingerprint**: SHA256 hash of file contents
@@ -751,6 +765,7 @@ The platform is built on **contracts, not code**. Contracts define the interface
 - **Validation**: Schema validation on write, fingerprint stored in artifacts.json
 
 #### metrics.parquet
+
 - **Format**: Apache Parquet file
 - **Schema**: Explicit schema definition
 - **Fingerprint**: SHA256 hash of file contents
@@ -758,6 +773,7 @@ The platform is built on **contracts, not code**. Contracts define the interface
 - **Validation**: Schema validation on write, fingerprint stored in artifacts.json
 
 #### summary.json
+
 - **Format**: JSON file
 - **Schema**: JSON schema definition
 - **Fingerprint**: SHA256 hash of file contents
@@ -765,10 +781,11 @@ The platform is built on **contracts, not code**. Contracts define the interface
 - **Validation**: JSON schema validation, fingerprint stored in artifacts.json
 
 #### artifacts.json
+
 - **Format**: JSON file
 - **Schema**: JSON schema definition
 - **Fingerprint**: SHA256 hash of file contents
-- **Contents**: 
+- **Contents**:
   - Input schemas and fingerprints
   - Output schemas and fingerprints
   - RunSpec reference
@@ -781,24 +798,28 @@ The platform is built on **contracts, not code**. Contracts define the interface
 The platform must pass these gate criteria to be considered successful:
 
 #### Gate 1: Byte-Identical Reproducibility
+
 - **Criterion**: Can you run the same RunSpec twice and get byte-identical `summary.json` (or within a fixed tolerance)?
 - **Test**: Run a backtest, save RunSpec, rerun with same RunSpec, compare summary.json fingerprints
 - **Pass Condition**: Fingerprints match exactly (or within configured tolerance for floating-point differences)
 - **Rationale**: Ensures deterministic execution and reproducibility
 
 #### Gate 2: Materialized Input Reuse
+
 - **Criterion**: Can you materialize inputs once and rerun simulation without touching ClickHouse?
 - **Test**: Materialize inputs, run simulation, delete materialized inputs, rerun simulation (should fail or re-materialize)
 - **Pass Condition**: Simulation can complete using only materialized Parquet files, no database access needed
 - **Rationale**: Enables fast iteration and offline analysis
 
 #### Gate 3: Spec-Based Diffing
+
 - **Criterion**: Can you diff two runs and explain differences purely from spec changes?
 - **Test**: Run two backtests with different RunSpecs, compare results, identify which spec changes caused which result differences
 - **Pass Condition**: All result differences can be traced to RunSpec differences
 - **Rationale**: Enables easy comparison and understanding of strategy variations
 
 #### Gate 4: Historical Reproduction
+
 - **Criterion**: Can you reproduce a historical result from 30 days ago with zero guesswork?
 - **Test**: Retrieve a RunSpec from 30 days ago, reproduce the run, verify results match
 - **Pass Condition**: Results match exactly (within tolerance) without any manual intervention or guessing
@@ -815,6 +836,7 @@ The platform must pass these gate criteria to be considered successful:
 ### Tolerance for Floating-Point Differences
 
 For "byte-identical" comparisons involving floating-point calculations:
+
 - **Default Tolerance**: 1e-9 (for normalized metrics)
 - **Configurable**: Tolerance can be configured per metric type
 - **Documentation**: Tolerance values stored in artifacts.json

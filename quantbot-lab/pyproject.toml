@@ -70,6 +70,10 @@ testpaths = ["tests"]
 python_files = ["test_*.py", "*_test.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+markers = [
+    "integration: marks tests as integration tests (require Docker)",
+    "slow: marks tests as slow running",
+]
 addopts = [
     "--cov=adapters",
     "--cov=materializer",
@@ -84,6 +88,7 @@ addopts = [
     "--cov-report=term-missing",
     "--cov-report=html",
     "--cov-fail-under=0",  # Will be increased as implementation progresses
+    "-m", "not integration",  # Skip integration tests by default
 ]
 
 [tool.ruff]

@@ -86,29 +86,43 @@ class DuckDBReader(Reader):
         if self._connection is None:
             raise RuntimeError("Not connected to DuckDB. Call connect() first.")
 
+        # Use schema if available, otherwise use defaults
+        schema = getattr(self, "_schema", None)
+        if schema:
+            table_name = schema["table_name"]
+            timestamp_col = schema["timestamp_column"]
+            caller_col = schema["caller_column"]
+            mint_col = schema["mint_column"]
+        else:
+            # Default schema (fallback)
+            table_name = "alerts"
+            timestamp_col = "alert_timestamp"
+            caller_col = "caller_name"
+            mint_col = "mint"
+
         # Build SELECT query (read-only)
         # DuckDB supports parameterized queries using ? placeholders
         conditions = []
         params = []
 
         if filters.from_time:
-            conditions.append("alert_timestamp >= ?")
+            conditions.append(f"{timestamp_col} >= ?")
             params.append(filters.from_time)
 
         if filters.to_time:
-            conditions.append("alert_timestamp <= ?")
+            conditions.append(f"{timestamp_col} <= ?")
             params.append(filters.to_time)
 
         if filters.caller_name:
-            conditions.append("caller_name = ?")
+            conditions.append(f"{caller_col} = ?")
             params.append(filters.caller_name)
 
         if filters.mint:
-            conditions.append("mint = ?")
+            conditions.append(f"{mint_col} = ?")
             params.append(filters.mint)
 
         where_clause = " AND ".join(conditions) if conditions else "1=1"
-        query = f"SELECT * FROM alerts WHERE {where_clause} ORDER BY alert_timestamp ASC"
+        query = f"SELECT * FROM {table_name} WHERE {where_clause} ORDER BY {timestamp_col} ASC"
 
         try:
             # Execute parameterized query

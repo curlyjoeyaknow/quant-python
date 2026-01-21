@@ -232,3 +232,127 @@ class CoverageReport(BaseModel):
             raise ValueError("coverage_percentage must be between 0 and 100")
         return v
 
+
+# ============================================================================
+# Optimization Schemas (Parameter Island Gates Workflow)
+# ============================================================================
+
+
+class TrialResult(BaseModel):
+    """Result of a single optimization trial."""
+
+    trial_id: str = Field(..., description="Unique trial identifier")
+    run_id: str = Field(..., description="Optimization run identifier")
+    params: Dict[str, Any] = Field(..., description="Trial parameters (e.g., tp_mult, sl_mult)")
+    train_r: Optional[float] = Field(None, description="Training set return")
+    test_r: Optional[float] = Field(None, description="Test set return")
+    median_test_r: Optional[float] = Field(None, description="Median test return across folds")
+    robust_score: Optional[float] = Field(None, description="Robust score (median TestR - penalties)")
+    pessimistic_r: Optional[float] = Field(None, description="Pessimistic OOS return")
+    ratio: Optional[float] = Field(None, description="TestR / TrainR ratio")
+    passes_gates: bool = Field(default=False, description="Whether trial passes feasibility gates")
+    gate_failures: List[str] = Field(default_factory=list, description="List of failed gates")
+    median_dd_pre2x: Optional[float] = Field(None, description="Median drawdown before 2x")
+    p75_dd_pre2x: Optional[float] = Field(None, description="75th percentile drawdown before 2x")
+    hit2x_pct: Optional[float] = Field(None, description="Percentage of alerts that hit 2x")
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), description="Trial creation timestamp"
+    )
+
+
+class ParameterIsland(BaseModel):
+    """Parameter island: Cluster of similar parameter combinations."""
+
+    island_id: str = Field(..., description="Unique island identifier")
+    run_id: str = Field(..., description="Optimization run identifier")
+    cluster_num: int = Field(..., description="Cluster number (0-based)")
+    centroid: Dict[str, Any] = Field(..., description="Island centroid (e.g., {tp_mult: 2.0, sl_mult: 0.5})")
+    param_spread: Dict[str, Any] = Field(default_factory=dict, description="Parameter spread in island")
+    n_members: int = Field(..., description="Number of candidates in island")
+    members: List[Dict[str, Any]] = Field(default_factory=list, description="List of member candidates")
+    mean_robust_score: Optional[float] = Field(None, description="Mean robust score of members")
+    median_robust_score: Optional[float] = Field(None, description="Median robust score of members")
+    best_robust_score: Optional[float] = Field(None, description="Best robust score in island")
+    mean_median_test_r: Optional[float] = Field(None, description="Mean of median test returns")
+    mean_ratio: Optional[float] = Field(None, description="Mean TestR/TrainR ratio")
+    pct_pass_gates: Optional[float] = Field(None, description="Percentage of members that pass gates")
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), description="Island creation timestamp"
+    )
+
+
+class IslandChampion(BaseModel):
+    """Champion selected from a parameter island."""
+
+    champion_id: str = Field(..., description="Unique champion identifier")
+    run_id: str = Field(..., description="Optimization run identifier")
+    island_id: str = Field(..., description="Island identifier")
+    params: Dict[str, Any] = Field(..., description="Champion parameters")
+    discovery_score: Optional[float] = Field(None, description="Discovery phase score")
+    median_test_r: Optional[float] = Field(None, description="Median test return")
+    passes_gates: bool = Field(default=False, description="Whether champion passes gates")
+    island_size: Optional[int] = Field(None, description="Size of island")
+    island_centroid: Dict[str, Any] = Field(default_factory=dict, description="Island centroid")
+    validation_status: str = Field(default="pending", description="Validation status: pending, validated, failed")
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), description="Champion creation timestamp"
+    )
+
+
+class StressLane(BaseModel):
+    """Stress lane configuration for validation."""
+
+    name: str = Field(..., description="Lane name (e.g., 'baseline', 'worse', 'ugly')")
+    fee_bps: float = Field(default=50.0, description="Fee in basis points")
+    slippage_bps: float = Field(default=100.0, description="Slippage in basis points")
+    latency_candles: int = Field(default=0, description="Entry delay in candles")
+    stop_gap_prob: float = Field(default=0.15, description="Stop gap probability (0-1)")
+    stop_gap_mult: float = Field(default=1.5, description="Stop gap loss multiplier")
+    description: str = Field(default="", description="Lane description")
+
+
+class StressLaneResult(BaseModel):
+    """Result of stress lane validation for a champion."""
+
+    result_id: str = Field(..., description="Unique result identifier")
+    run_id: str = Field(..., description="Optimization run identifier")
+    champion_id: str = Field(..., description="Champion identifier")
+    lane_name: str = Field(..., description="Stress lane name")
+    test_r: float = Field(..., description="Test return for this lane")
+    ratio: float = Field(..., description="TestR / DiscoveryR ratio")
+    passes_gates: bool = Field(default=False, description="Whether result passes gates")
+    summary: Dict[str, Any] = Field(default_factory=dict, description="Backtest summary metrics")
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), description="Result creation timestamp"
+    )
+
+
+class ChampionValidationResult(BaseModel):
+    """Complete validation result for a champion across all stress lanes."""
+
+    champion_id: str = Field(..., description="Champion identifier")
+    island_id: str = Field(..., description="Island identifier")
+    params: Dict[str, Any] = Field(..., description="Champion parameters")
+    discovery_score: float = Field(..., description="Discovery phase score")
+    lane_results: Dict[str, StressLaneResult] = Field(..., description="Results for each stress lane")
+    validation_score: float = Field(..., description="Validation score (maximin = min of all lane scores)")
+    score_delta: float = Field(..., description="Change from discovery to validation score")
+    validation_rank: Optional[int] = Field(None, description="Rank among all champions (1 = best)")
+
+
+class OptimizationRun(BaseModel):
+    """Optimization run metadata."""
+
+    run_id: str = Field(..., description="Unique run identifier")
+    mode: str = Field(default="island-gates", description="Optimization mode")
+    status: str = Field(default="pending", description="Run status: pending, running, complete, failed")
+    current_phase: Optional[str] = Field(None, description="Current phase: discovery, clustering, champion_selection, stress_validation, final_selection")
+    config: Dict[str, Any] = Field(default_factory=dict, description="Run configuration")
+    n_trials: int = Field(default=200, description="Number of trials")
+    n_clusters: int = Field(default=3, description="Number of parameter islands")
+    stress_lanes_preset: str = Field(default="full", description="Stress lane preset")
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), description="Run creation timestamp"
+    )
+    completed_at: Optional[datetime] = Field(None, description="Run completion timestamp")
+

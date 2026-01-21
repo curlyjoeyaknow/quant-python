@@ -1,10 +1,13 @@
-"""Simulator layer for deterministic candle replay.
+"""Simulator layer - deterministic candle replay and position management."""
 
-This module provides:
-- Deterministic candle replay loop
-- ExecutionPolicyPlugin system
-- FillModelPlugin system
-- Position state machine
-- Event ledger (events.parquet)
-"""
+from simulator.events import EventLedger, EventType
+from simulator.replay import CandleReplaySimulator
+from simulator.state import PositionState, PositionStateType
 
+__all__ = [
+    "CandleReplaySimulator",
+    "PositionState",
+    "PositionStateType",
+    "EventLedger",
+    "EventType",
+]

@@ -15,7 +15,10 @@ import pyarrow.parquet as pq
 from materializer.fingerprints import calculate_parquet_fingerprint, verify_fingerprint
 from materializer.schemas import (
     get_alerts_schema,
+    get_events_schema,
     get_ohlcv_schema,
+    get_signals_schema,
+    get_trades_schema,
     validate_schema_compatibility,
 )
 
@@ -51,6 +54,12 @@ def validate_parquet_schema(file_path: Path, expected_schema_name: str) -> bool:
             expected_schema = get_alerts_schema()
         elif expected_schema_name == "ohlcv":
             expected_schema = get_ohlcv_schema()
+        elif expected_schema_name == "events":
+            expected_schema = get_events_schema()
+        elif expected_schema_name == "trades":
+            expected_schema = get_trades_schema()
+        elif expected_schema_name == "signals":
+            expected_schema = get_signals_schema()
         else:
             raise ValueError(f"Unknown schema name: {expected_schema_name}")
 
@@ -72,7 +81,7 @@ def validate_fingerprint_match(
     """Validate file fingerprint matches expected value.
 
     Args:
-        file_path: Path to Parquet file
+        file_path: Path to file (Parquet or other)
         expected_fingerprint: Expected SHA256 fingerprint
         raise_on_mismatch: If True, raise exception on mismatch; if False, return False
 
@@ -87,10 +96,19 @@ def validate_fingerprint_match(
         raise FileNotFoundError(f"File not found: {file_path}")
 
     try:
-        matches = verify_fingerprint(file_path, expected_fingerprint)
+        # Use appropriate fingerprint function based on file type
+        file_suffix = file_path.suffix.lower()
+        if file_suffix == ".parquet":
+            matches = verify_fingerprint(file_path, expected_fingerprint)
+            actual_fingerprint = expected_fingerprint if matches else calculate_parquet_fingerprint(file_path)
+        else:
+            # For non-Parquet files (JSON, etc.), use simple file hash
+            from materializer.fingerprints import calculate_file_fingerprint
+            actual_fingerprint = calculate_file_fingerprint(file_path)
+            matches = actual_fingerprint == expected_fingerprint
+        
         if not matches:
             if raise_on_mismatch:
-                actual_fingerprint = calculate_parquet_fingerprint(file_path)
                 raise ContractValidationError(
                     f"Fingerprint mismatch for {file_path}:\n"
                     f"  Expected: {expected_fingerprint}\n"

@@ -302,10 +302,12 @@ backtesting-platform/
 ### Dependencies
 
 **Core Package:**
+
 - `luxon` - Date/time
 - `zod` - Validation
 
 **Storage Package:**
+
 - `@backtesting-platform/core` - Core types
 - `@clickhouse/client` - ClickHouse client
 - `duckdb` - DuckDB bindings (or Python integration)
@@ -344,44 +346,52 @@ ORDER BY (chain, mint, timestamp);
 ### Code to Borrow from QuantBot
 
 #### Core Types
+
 - `@quantbot/core/src/domain/calls/CallSignal.ts` - Call/Alert types
 - `@quantbot/core/src/index.ts` - Alert interface (lines 185-201)
 - `@quantbot/core/src/domain/chain/index.ts` - Chain types
 
 #### Port Interfaces
+
 - `@quantbot/core/src/ports/marketDataPort.ts` - Market data port (adapt for OHLCV)
 - `@quantbot/core/src/ports/queryPort.ts` - Query port pattern
 - `@quantbot/core/src/ports/clockPort.ts` - Clock port (for deterministic time)
 
 #### DuckDB Adapters
+
 - `@quantbot/storage/src/duckdb/duckdb-client.ts` - DuckDB client wrapper
 - `@quantbot/storage/src/duckdb/repositories/TokenDataRepository.ts` - Repository pattern
 - `@quantbot/storage/src/duckdb/connection-utils.ts` - Connection utilities
 
 #### ClickHouse Adapters
+
 - `@quantbot/storage/src/clickhouse/repositories/OhlcvRepository.ts` - OHLCV repository
 - `@quantbot/storage/src/clickhouse-client.ts` - ClickHouse client setup
 - `@quantbot/storage/src/adapters/clickhouse/CandleSliceExporter.ts` - Candle export logic
 
 #### Utilities
+
 - `@quantbot/storage/src/utils/interval-converter.ts` - Interval conversion utilities
 - `@quantbot/core/src/determinism.ts` - Determinism utilities
 
 ## Implementation Tasks
 
 ### Task 1.1: Set Up Project Structure
+
 - Create monorepo with pnpm workspaces
 - Set up TypeScript configs
 - Create package.json files
 - Set up build scripts
 
 ### Task 1.2: Create Core Package
+
 - Define domain types (Alert, Candle, DateRange)
 - Create port interfaces (AlertPort, OhlcvPort)
 - Export types and interfaces
 - Add validation schemas (zod)
 
 ### Task 1.3: Create Storage Package
+
 - Set up DuckDB client wrapper
 - Set up ClickHouse client wrapper
 - Implement DuckDBAlertAdapter
@@ -389,6 +399,7 @@ ORDER BY (chain, mint, timestamp);
 - Add error handling
 
 ### Task 1.4: Integration Tests
+
 - Test alert loading from DuckDB
 - Test OHLCV loading from ClickHouse
 - Test filtering and date ranges
@@ -431,4 +442,3 @@ ORDER BY (chain, mint, timestamp);
 ## Next Phase
 
 Phase 2 will build the core backtesting engine that uses these data access layers to execute strategies against historical data.
-

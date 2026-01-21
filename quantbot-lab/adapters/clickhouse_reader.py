@@ -99,25 +99,58 @@ class ClickHouseReader(Reader):
         if interval not in VALID_INTERVALS:
             raise ValueError(f"Invalid interval: {interval}. Must be one of {VALID_INTERVALS}")
 
-        # Map interval to table name (assuming tables named candles_1m, candles_5m, etc.)
-        table_name = f"candles_{interval}"
+        # Use schema if available, otherwise use defaults
+        schema = getattr(self, "_schema", None)
+        if schema and schema.get("table_name"):
+            # Use discovered table name
+            # If table name contains interval pattern (like candles_5m), try to use it
+            base_table = schema["table_name"]
+            # Check if table name already includes interval
+            if interval in base_table or "_" not in base_table:
+                table_name = base_table
+            else:
+                # Try interval-based naming (candles_5m, ohlcv_5m, etc.)
+                # Extract base name and append interval
+                if "_" in base_table:
+                    base_name = base_table.rsplit("_", 1)[0]
+                    table_name = f"{base_name}_{interval}"
+                else:
+                    table_name = f"{base_table}_{interval}"
+            
+            timestamp_col = schema["timestamp_column"]
+            mint_col = schema["mint_column"]
+            open_col = schema["price_columns"].get("open", "open")
+            high_col = schema["price_columns"].get("high", "high")
+            low_col = schema["price_columns"].get("low", "low")
+            close_col = schema["price_columns"].get("close", "close")
+            volume_col = schema["volume_column"]
+        else:
+            # Default schema (fallback)
+            table_name = f"candles_{interval}"
+            timestamp_col = "timestamp"
+            mint_col = "mint"
+            open_col = "open"
+            high_col = "high"
+            low_col = "low"
+            close_col = "close"
+            volume_col = "volume"
 
-        # Build SELECT query (read-only)
+        # Build SELECT query using discovered column names (read-only)
         query = f"""
         SELECT
-            timestamp,
-            mint,
-            open,
-            high,
-            low,
-            close,
-            volume,
+            {timestamp_col} as timestamp,
+            {mint_col} as mint,
+            {open_col} as open,
+            {high_col} as high,
+            {low_col} as low,
+            {close_col} as close,
+            {volume_col} as volume,
             '{interval}' as interval
         FROM {table_name}
-        WHERE mint = %(mint)s
-          AND timestamp >= %(from_time)s
-          AND timestamp <= %(to_time)s
-        ORDER BY timestamp ASC
+        WHERE {mint_col} = %(mint)s
+          AND {timestamp_col} >= %(from_time)s
+          AND {timestamp_col} <= %(to_time)s
+        ORDER BY {timestamp_col} ASC
         """
 
         try:

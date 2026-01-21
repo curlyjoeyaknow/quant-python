@@ -137,7 +137,7 @@ class DataQualityValidator:
         if len(df_unique) > 1:
             timestamps = df_unique[timestamp_col].values
             for i in range(len(timestamps) - 1):
-                gap = timestamps[i + 1] - timestamps[i]
+                gap = pd.Timestamp(timestamps[i + 1]) - pd.Timestamp(timestamps[i])
                 if gap > expected_interval * 1.5:  # Allow 50% tolerance
                     gaps.append(
                         {

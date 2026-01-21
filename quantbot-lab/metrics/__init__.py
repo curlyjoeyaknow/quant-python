@@ -1,8 +1,16 @@
-"""Metrics layer for performance calculation.
+"""Metrics and reports layer.
 
-This module provides:
-- Trade derivation from events
-- MetricPlugin system
-- Standard metrics calculation
+This module provides metric computation, trade derivation, and summary generation.
 """
 
+from metrics.base import MetricPlugin, MetricPluginRegistry
+from metrics.trades import TradeDeriver
+
+# Import plugins to trigger registration
+import metrics.plugins
+
+__all__ = [
+    "MetricPlugin",
+    "MetricPluginRegistry",
+    "TradeDeriver",
+]
