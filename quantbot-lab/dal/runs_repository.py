@@ -45,6 +45,7 @@ class RunsRepository(BaseRepository):
         """Close DuckDB connection."""
         if self._client:
             self._client.close()
+            self._client = None
         super().close()
 
     def _ensure_schema(self) -> None:

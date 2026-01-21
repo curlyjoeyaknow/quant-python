@@ -23,9 +23,17 @@ class TestResultsRepository:
         Path(db_path).unlink(missing_ok=True)
 
     @pytest.fixture
-    def repo(self, db_path, monkeypatch):
+    def repo(self, db_path, monkeypatch, run_id):
         """Create repository instance with temporary database."""
         monkeypatch.setenv("QUANTBOT_DUCKDB_PATH", db_path)
+        # First create runs repository to ensure backtest.runs table exists
+        from dal.runs_repository import RunsRepository
+        runs_repo = RunsRepository()
+        runs_repo.connect()
+        # Create a run record for foreign key constraint
+        runs_repo.store_run(run_id, {"test": "data"}, "hash123", "pending")
+        runs_repo.close()
+        
         repo = ResultsRepository()
         repo.connect()
         yield repo
@@ -45,6 +53,12 @@ class TestResultsRepository:
     def test_connect(self, db_path, monkeypatch):
         """Test connecting to database."""
         monkeypatch.setenv("QUANTBOT_DUCKDB_PATH", db_path)
+        # Create runs repository first to ensure backtest.runs table exists
+        from dal.runs_repository import RunsRepository
+        runs_repo = RunsRepository()
+        runs_repo.connect()
+        runs_repo.close()
+        
         repo = ResultsRepository()
         repo.connect()
         assert repo.is_connected
@@ -289,6 +303,12 @@ class TestResultsRepository:
     def test_context_manager(self, db_path, monkeypatch):
         """Test repository as context manager."""
         monkeypatch.setenv("QUANTBOT_DUCKDB_PATH", db_path)
+        # Create runs repository first to ensure backtest.runs table exists
+        from dal.runs_repository import RunsRepository
+        runs_repo = RunsRepository()
+        runs_repo.connect()
+        runs_repo.close()
+        
         with ResultsRepository() as repo:
             assert repo.is_connected
         assert not repo.is_connected

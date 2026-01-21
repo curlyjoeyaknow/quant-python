@@ -8,7 +8,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import pandas as pd
 
 from contracts.schemas import ExecutionPolicyConfig, FillModelConfig, RunSpec
+from simulator.optimization.constraints import ConstraintSet, validate_constraints_dict
 from simulator.parallel import ParallelExecutor
+from simulator.policy_backtest import PolicyBacktest
 from simulator.policy_executor import execute_policy_from_files
 
 logger = logging.getLogger(__name__)
@@ -25,6 +27,7 @@ class GridSearchOptimizer:
         self,
         scoring_fn: Optional[Callable[[pd.DataFrame], float]] = None,
         constraints: Optional[Dict[str, Any]] = None,
+        constraint_set: Optional[ConstraintSet] = None,
         enable_parallel: bool = True,
         max_workers: Optional[int] = None,
     ):
@@ -33,11 +36,24 @@ class GridSearchOptimizer:
         Args:
             scoring_fn: Function that takes results DataFrame and returns score (higher is better)
             constraints: Dictionary of constraints (e.g., {"min_trades": 10, "max_drawdown": 0.20})
+            constraint_set: Optional ConstraintSet object (takes precedence over constraints dict)
             enable_parallel: Enable parallel execution for parameter evaluations
             max_workers: Maximum number of parallel workers (default: CPU count + 4)
         """
         self.scoring_fn = scoring_fn or self._default_scoring_fn
-        self.constraints = constraints or {}
+        
+        # Use ConstraintSet if provided, otherwise convert dict
+        if constraint_set is not None:
+            self.constraint_set = constraint_set
+        elif constraints:
+            self.constraint_set = validate_constraints_dict(constraints)
+        else:
+            from simulator.optimization.constraints import ConstraintSet
+            self.constraint_set = ConstraintSet()
+        
+        # Keep dict for backward compatibility
+        self.constraints = self.constraint_set.get_constraint_dict()
+        
         self.enable_parallel = enable_parallel
         self.max_workers = max_workers
         
@@ -77,28 +93,9 @@ class GridSearchOptimizer:
         if results_df.empty:
             return False
 
-        for constraint_name, constraint_value in self.constraints.items():
-            if constraint_name == "min_trades":
-                num_trades = results_df.get("num_trades", pd.Series([0])).iloc[0]
-                if num_trades < constraint_value:
-                    return False
-
-            elif constraint_name == "max_drawdown":
-                max_dd = abs(results_df.get("max_drawdown", pd.Series([1])).iloc[0])
-                if max_dd > constraint_value:
-                    return False
-
-            elif constraint_name == "min_win_rate":
-                win_rate = results_df.get("win_rate", pd.Series([0])).iloc[0]
-                if win_rate < constraint_value:
-                    return False
-
-            elif constraint_name == "min_sharpe":
-                sharpe = results_df.get("sharpe_ratio", pd.Series([-float("inf")])).iloc[0]
-                if sharpe < constraint_value:
-                    return False
-
-        return True
+        # Use ConstraintSet for validation
+        passed = self.constraint_set.check_dataframe(results_df)
+        return passed.iloc[0] if len(passed) > 0 else False
 
     def generate_parameter_combinations(
         self,
