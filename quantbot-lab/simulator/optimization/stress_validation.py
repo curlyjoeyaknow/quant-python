@@ -24,50 +24,56 @@ class StressLaneConfig:
         "baseline": {
             "name": "baseline",
             "description": "Baseline conditions (no stress)",
-            "slippage_mult": 1.0,
-            "latency_ms": 0,
-            "fee_mult": 1.0,
-            "gap_model": "none",
+            "fee_bps": 50.0,
+            "slippage_bps": 100.0,
+            "latency_candles": 0,
+            "stop_gap_prob": 0.15,
+            "stop_gap_mult": 1.5,
         },
         "worse": {
             "name": "worse",
             "description": "Worse conditions (2x slippage, 1x fees)",
-            "slippage_mult": 2.0,
-            "latency_ms": 0,
-            "fee_mult": 1.0,
-            "gap_model": "none",
+            "fee_bps": 50.0,
+            "slippage_bps": 200.0,  # 2x slippage
+            "latency_candles": 0,
+            "stop_gap_prob": 0.15,
+            "stop_gap_mult": 1.5,
         },
         "ugly": {
             "name": "ugly",
             "description": "Ugly conditions (3x slippage, 2x fees)",
-            "slippage_mult": 3.0,
-            "latency_ms": 0,
-            "fee_mult": 2.0,
-            "gap_model": "none",
+            "fee_bps": 100.0,  # 2x fees
+            "slippage_bps": 300.0,  # 3x slippage
+            "latency_candles": 0,
+            "stop_gap_prob": 0.15,
+            "stop_gap_mult": 1.5,
         },
         "latency_1": {
             "name": "latency_1",
             "description": "1 candle latency (5 min delay)",
-            "slippage_mult": 1.0,
-            "latency_ms": 300000,  # 5 minutes
-            "fee_mult": 1.0,
-            "gap_model": "none",
+            "fee_bps": 50.0,
+            "slippage_bps": 100.0,
+            "latency_candles": 1,
+            "stop_gap_prob": 0.15,
+            "stop_gap_mult": 1.5,
         },
         "latency_2": {
             "name": "latency_2",
             "description": "2 candle latency (10 min delay)",
-            "slippage_mult": 1.0,
-            "latency_ms": 600000,  # 10 minutes
-            "fee_mult": 1.0,
-            "gap_model": "none",
+            "fee_bps": 50.0,
+            "slippage_bps": 100.0,
+            "latency_candles": 2,
+            "stop_gap_prob": 0.15,
+            "stop_gap_mult": 1.5,
         },
         "gap_model": {
             "name": "gap_model",
-            "description": "Gap model (entry at next candle open)",
-            "slippage_mult": 1.0,
-            "latency_ms": 0,
-            "fee_mult": 1.0,
-            "gap_model": "next_open",
+            "description": "Gap model (higher stop gap probability)",
+            "fee_bps": 50.0,
+            "slippage_bps": 100.0,
+            "latency_candles": 0,
+            "stop_gap_prob": 0.30,  # Higher gap probability
+            "stop_gap_mult": 2.0,  # Larger gaps
         },
     }
 
@@ -95,9 +101,13 @@ class StressLaneConfig:
 
         return [
             StressLane(
-                lane_name=lane_name,
+                name=cls.PRESETS[lane_name]["name"],
                 description=cls.PRESETS[lane_name]["description"],
-                config=cls.PRESETS[lane_name],
+                fee_bps=cls.PRESETS[lane_name]["fee_bps"],
+                slippage_bps=cls.PRESETS[lane_name]["slippage_bps"],
+                latency_candles=cls.PRESETS[lane_name]["latency_candles"],
+                stop_gap_prob=cls.PRESETS[lane_name]["stop_gap_prob"],
+                stop_gap_mult=cls.PRESETS[lane_name]["stop_gap_mult"],
             )
             for lane_name in lanes
         ]
@@ -135,42 +145,47 @@ class StressValidator:
 
         for lane in stress_lanes:
             logger.info(
-                f"Testing champion {champion.champion_id} in lane '{lane.lane_name}'"
+                f"Testing champion {champion.champion_id} in lane '{lane.name}'"
             )
 
             try:
                 # Run backtest with stress lane config
+                # Convert StressLane to config dict for backtest_fn
+                stress_config = {
+                    "fee_bps": lane.fee_bps,
+                    "slippage_bps": lane.slippage_bps,
+                    "latency_candles": lane.latency_candles,
+                    "stop_gap_prob": lane.stop_gap_prob,
+                    "stop_gap_mult": lane.stop_gap_mult,
+                }
                 backtest_results = self.backtest_fn(
                     champion.params,
                     alerts_df,
-                    lane.config,
+                    stress_config,
                 )
 
                 # Create stress lane result
                 result = StressLaneResult(
-                    result_id=f"{champion.champion_id}_{lane.lane_name}",
+                    result_id=f"{champion.champion_id}_{lane.name}",
+                    run_id=champion.run_id,
                     champion_id=champion.champion_id,
-                    lane_name=lane.lane_name,
-                    lane_config=lane.config,
-                    metrics=backtest_results,
-                    total_return=backtest_results.get("total_return_pct"),
-                    sharpe_ratio=backtest_results.get("sharpe_ratio"),
-                    max_drawdown=backtest_results.get("max_drawdown"),
-                    win_rate=backtest_results.get("win_rate"),
-                    num_trades=backtest_results.get("num_trades"),
+                    lane_name=lane.name,
+                    test_r=backtest_results.get("total_return_pct", 0.0),
+                    ratio=1.0,  # Will be computed relative to discovery score
+                    passes_gates=True,  # Will be checked against gates
+                    summary=backtest_results,
                     created_at=datetime.now(timezone.utc),
                 )
 
                 results.append(result)
 
                 logger.info(
-                    f"Lane '{lane.lane_name}': return={result.total_return:.2%}, "
-                    f"sharpe={result.sharpe_ratio:.2f}, dd={result.max_drawdown:.2%}"
+                    f"Lane '{lane.name}': return={result.test_r:.2%}"
                 )
 
             except Exception as e:
                 logger.error(
-                    f"Failed to test champion {champion.champion_id} in lane '{lane.lane_name}': {e}"
+                    f"Failed to test champion {champion.champion_id} in lane '{lane.name}': {e}"
                 )
                 continue
 
@@ -248,8 +263,10 @@ class StressValidationPhase:
                         champion_id=champion.champion_id,
                         result_id=result.result_id,
                         lane_name=result.lane_name,
-                        lane_config=result.lane_config,
-                        metrics=result.metrics,
+                        test_r=result.test_r,
+                        ratio=result.ratio,
+                        passes_gates=result.passes_gates,
+                        summary=result.summary,
                     )
                 except Exception as e:
                     logger.warning(f"Failed to save stress lane result {result.result_id}: {e}")

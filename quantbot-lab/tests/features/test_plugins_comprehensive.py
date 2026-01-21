@@ -159,8 +159,8 @@ class TestRollingVolume:
         """Test creating RollingVolume plugin."""
         plugin = RollingVolume(name="RollingVolume", version="1.0.0", params={"window": 20})
         assert plugin.window == 20
-        assert plugin.column == "volume"
-        assert plugin.output_column == "rolling_volume_20"
+        assert plugin.volume_column == "volume"
+        assert plugin.output_column == "rolling_volume_sum_20"  # Default stat is "sum"
 
     def test_rolling_volume_creation_defaults(self):
         """Test creating RollingVolume plugin with defaults."""
@@ -183,12 +183,12 @@ class TestRollingVolume:
         result = plugin.compute(context)
         
         assert plugin.output_column in result.columns
-        # With insufficient data, should compute with available data
-        assert not pd.isna(result[plugin.output_column].iloc[0])
+        # With insufficient data, should return NA
+        assert pd.isna(result[plugin.output_column].iloc[0])
 
     def test_rolling_volume_compute_sufficient_data(self):
         """Test RollingVolume with sufficient data."""
-        plugin = RollingVolume(params={"window": 5})
+        plugin = RollingVolume(params={"window": 5, "stat": "mean"})  # Use mean stat
         volumes = [1000 + i * 100 for i in range(10)]
         df = pd.DataFrame({
             "timestamp": pd.date_range("2024-01-01", periods=10, freq="5min", tz=timezone.utc),
@@ -207,7 +207,7 @@ class TestRollingVolume:
         """Test RollingVolume get_output_columns."""
         plugin = RollingVolume(params={"window": 20})
         columns = plugin.get_output_columns()
-        assert "rolling_volume_20" in columns
+        assert "rolling_volume_sum_20" in columns  # Default stat is "sum"
 
 
 class TestFeaturePluginRegistry:

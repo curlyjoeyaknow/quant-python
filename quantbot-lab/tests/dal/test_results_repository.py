@@ -23,6 +23,11 @@ class TestResultsRepository:
         Path(db_path).unlink(missing_ok=True)
 
     @pytest.fixture
+    def run_id(self):
+        """Create a run ID for testing."""
+        return "test_run_001"
+
+    @pytest.fixture
     def repo(self, db_path, monkeypatch, run_id):
         """Create repository instance with temporary database."""
         monkeypatch.setenv("QUANTBOT_DUCKDB_PATH", db_path)
@@ -38,11 +43,6 @@ class TestResultsRepository:
         repo.connect()
         yield repo
         repo.close()
-
-    @pytest.fixture
-    def run_id(self):
-        """Create a run ID for testing."""
-        return "test_run_001"
 
     def test_initialization(self):
         """Test repository initialization."""
@@ -251,10 +251,19 @@ class TestResultsRepository:
         assert retrieved["artifact_path"] == "/new/path.parquet"
         assert retrieved["row_count"] == 200
 
-    def test_store_result_different_runs(self, repo):
+    def test_store_result_different_runs(self, repo, db_path, monkeypatch):
         """Test storing results for different runs."""
+        from dal.runs_repository import RunsRepository
+        
         run_id_1 = "run_001"
         run_id_2 = "run_002"
+
+        # Create runs for foreign key constraint
+        runs_repo = RunsRepository()
+        runs_repo.connect()
+        runs_repo.store_run(run_id_1, {"test": 1}, "hash1", "pending")
+        runs_repo.store_run(run_id_2, {"test": 2}, "hash2", "pending")
+        runs_repo.close()
 
         repo.store_result(
             run_id=run_id_1,

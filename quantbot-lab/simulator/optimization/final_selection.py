@@ -5,7 +5,7 @@ This module implements Phase 5: Final Selection, which identifies the "maximin w
 """
 
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -51,13 +51,13 @@ class MaximinSelector:
         scores = []
         for result in stress_results:
             if self.metric == "total_return":
-                score = result.total_return or -float("inf")
+                score = result.test_r or -float("inf")
             elif self.metric == "sharpe_ratio":
-                score = result.sharpe_ratio or -float("inf")
+                score = result.summary.get("sharpe_ratio", -float("inf"))
             elif self.metric == "profit_factor":
-                score = result.metrics.get("profit_factor", -float("inf"))
+                score = result.summary.get("profit_factor", -float("inf"))
             else:
-                score = result.total_return or -float("inf")
+                score = result.test_r or -float("inf")
 
             scores.append(score)
 
