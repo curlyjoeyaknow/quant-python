@@ -6,15 +6,103 @@ This module provides data quality checks including:
 - Gap detection
 - Duplicate detection
 - Coverage threshold enforcement
+- Alert-to-OHLCV coverage validation
 """
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from contracts.exceptions import InsufficientCoverageError
+
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class CoverageReport:
+    """Coverage report for alerts vs OHLCV data."""
+
+    total_alerts: int
+    alerts_with_data: int
+    coverage_pct: float
+    missing_timestamps: List[datetime]
+    gaps: List[Dict[str, Any]]
+
+
+def validate_coverage(
+    alerts_df: pd.DataFrame,
+    candles_df: pd.DataFrame,
+    min_coverage: float = 0.95,
+) -> CoverageReport:
+    """Validate sufficient OHLCV coverage for alerts.
+    
+    Args:
+        alerts_df: DataFrame with alerts (must have 'timestamp' or 'alert_timestamp' column)
+        candles_df: DataFrame with OHLCV candles (must have 'timestamp' column)
+        min_coverage: Minimum coverage threshold (default: 0.95 = 95%)
+        
+    Returns:
+        CoverageReport with coverage metrics
+        
+    Raises:
+        InsufficientCoverageError: If coverage below threshold
+        ValueError: If required columns missing
+    """
+    # Determine timestamp column for alerts
+    alert_ts_col = "timestamp" if "timestamp" in alerts_df.columns else "alert_timestamp"
+    if alert_ts_col not in alerts_df.columns:
+        raise ValueError("alerts_df must have 'timestamp' or 'alert_timestamp' column")
+    
+    if "timestamp" not in candles_df.columns:
+        raise ValueError("candles_df must have 'timestamp' column")
+    
+    # Get required timestamps from alerts
+    required_timestamps = set(pd.to_datetime(alerts_df[alert_ts_col]).dt.floor("T").unique())
+    
+    # Get available timestamps from candles (round to minute for matching)
+    available_timestamps = set(pd.to_datetime(candles_df["timestamp"]).dt.floor("T").unique())
+    
+    # Find missing timestamps
+    missing = required_timestamps - available_timestamps
+    
+    # Calculate coverage
+    if len(required_timestamps) == 0:
+        coverage = 1.0
+    else:
+        coverage = len(required_timestamps - missing) / len(required_timestamps)
+    
+    # Check threshold
+    if coverage < min_coverage:
+        raise InsufficientCoverageError(
+            f"Coverage {coverage:.1%} below threshold {min_coverage:.1%}. "
+            f"Missing data for {len(missing)} timestamps out of {len(required_timestamps)} required."
+        )
+    
+    # Detect gaps in candles
+    gaps = []
+    if len(candles_df) > 1:
+        candles_sorted = candles_df.sort_values("timestamp")
+        timestamps = pd.to_datetime(candles_sorted["timestamp"])
+        for i in range(len(timestamps) - 1):
+            gap = timestamps.iloc[i + 1] - timestamps.iloc[i]
+            # Consider gaps > 1 hour as significant
+            if gap > timedelta(hours=1):
+                gaps.append({
+                    "start": timestamps.iloc[i].isoformat(),
+                    "end": timestamps.iloc[i + 1].isoformat(),
+                    "duration_seconds": gap.total_seconds(),
+                })
+    
+    return CoverageReport(
+        total_alerts=len(alerts_df),
+        alerts_with_data=len(alerts_df[alerts_df[alert_ts_col].isin(available_timestamps)]),
+        coverage_pct=coverage,
+        missing_timestamps=sorted(missing),
+        gaps=gaps,
+    )
 
 
 class DataQualityValidator:

@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from adapters.duckdb_writer import DuckDBWriter
+from contracts.exceptions import SchemaError, ConnectionError as QuantBotConnectionError
 from dal.base import BaseRepository
 
 logger = logging.getLogger(__name__)
@@ -27,9 +28,13 @@ class TrialsRepository(BaseRepository):
     - Stress lane validation results
     """
 
-    def __init__(self):
-        """Initialize trials repository."""
-        super().__init__()
+    def __init__(self, timeout: float = 30.0):
+        """Initialize trials repository.
+        
+        Args:
+            timeout: Connection timeout in seconds (default: 30.0)
+        """
+        super().__init__(timeout=timeout)
         self._client: Optional[DuckDBWriter] = None
 
     def connect(self) -> None:
@@ -185,9 +190,12 @@ class TrialsRepository(BaseRepository):
         try:
             self._client.execute(schema_sql)
             logger.debug("Trial ledger schema ensured")
-        except Exception as e:
-            logger.error(f"Failed to ensure trial ledger schema: {e}")
-            raise
+        except (RuntimeError, ValueError, OSError) as e:
+            logger.error(f"Failed to ensure trial ledger schema: {e}", exc_info=True)
+            raise SchemaError(
+                "Failed to create optimization trial ledger schema",
+                context={"database": "optimization.duckdb"}
+            ) from e
 
     def store_optimization_run(
         self,
@@ -425,4 +433,146 @@ class TrialsRepository(BaseRepository):
             "started_at": row.get("started_at"),
             "completed_at": row.get("completed_at"),
         }
+
+    def store_island(
+        self,
+        run_id: str,
+        island_id: str,
+        cluster_num: int,
+        centroid: Dict[str, float],
+        members: List[str],
+        param_spread: Optional[Dict[str, Any]] = None,
+        mean_robust_score: Optional[float] = None,
+        median_robust_score: Optional[float] = None,
+        best_robust_score: Optional[float] = None,
+        mean_median_test_r: Optional[float] = None,
+        mean_ratio: Optional[float] = None,
+        pct_pass_gates: Optional[float] = None,
+    ) -> None:
+        """Store parameter island."""
+        if not self._client:
+            raise RuntimeError("Repository not connected")
+
+        centroid_json = json.dumps(centroid, separators=(",", ":"))
+        param_spread_json = json.dumps(param_spread or {}, separators=(",", ":"))
+        members_json = json.dumps(members, separators=(",", ":"))
+
+        sql = """
+        INSERT OR REPLACE INTO optimizer.islands
+        (island_id, run_id, cluster_num, centroid_json, param_spread_json,
+         n_members, members_json, mean_robust_score, median_robust_score,
+         best_robust_score, mean_median_test_r, mean_ratio, pct_pass_gates, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """
+
+        now = datetime.now(timezone.utc).isoformat()
+        self._client.execute(
+            sql,
+            [
+                island_id,
+                run_id,
+                cluster_num,
+                centroid_json,
+                param_spread_json,
+                len(members),
+                members_json,
+                mean_robust_score,
+                median_robust_score,
+                best_robust_score,
+                mean_median_test_r,
+                mean_ratio,
+                pct_pass_gates,
+                now,
+            ],
+        )
+
+    def store_champion(
+        self,
+        run_id: str,
+        champion_id: str,
+        island_id: str,
+        params: Dict[str, Any],
+        discovery_score: Optional[float] = None,
+        median_test_r: Optional[float] = None,
+        passes_gates: bool = False,
+        island_size: Optional[int] = None,
+        island_centroid: Optional[Dict[str, float]] = None,
+    ) -> None:
+        """Store island champion."""
+        if not self._client:
+            raise RuntimeError("Repository not connected")
+
+        params_json = json.dumps(params, separators=(",", ":"))
+        island_centroid_json = json.dumps(island_centroid or {}, separators=(",", ":"))
+
+        sql = """
+        INSERT OR REPLACE INTO optimizer.champions
+        (champion_id, run_id, island_id, params_json, discovery_score,
+         median_test_r, passes_gates, island_size, island_centroid_json,
+         validation_status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """
+
+        now = datetime.now(timezone.utc).isoformat()
+        self._client.execute(
+            sql,
+            [
+                champion_id,
+                run_id,
+                island_id,
+                params_json,
+                discovery_score,
+                median_test_r,
+                passes_gates,
+                island_size,
+                island_centroid_json,
+                "pending",
+                now,
+            ],
+        )
+
+    def store_stress_lane_result(
+        self,
+        run_id: str,
+        result_id: str,
+        champion_id: str,
+        island_id: str,
+        lane_name: str,
+        lane_config: Dict[str, Any],
+        test_r: float,
+        ratio: Optional[float] = None,
+        passes_gates: bool = False,
+        summary: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Store stress lane validation result."""
+        if not self._client:
+            raise RuntimeError("Repository not connected")
+
+        lane_config_json = json.dumps(lane_config, separators=(",", ":"))
+        summary_json = json.dumps(summary or {}, separators=(",", ":"))
+
+        sql = """
+        INSERT OR REPLACE INTO optimizer.stress_lane_results
+        (result_id, run_id, champion_id, island_id, lane_name, lane_config_json,
+         test_r, ratio, passes_gates, summary_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """
+
+        now = datetime.now(timezone.utc).isoformat()
+        self._client.execute(
+            sql,
+            [
+                result_id,
+                run_id,
+                champion_id,
+                island_id,
+                lane_name,
+                lane_config_json,
+                test_r,
+                ratio,
+                passes_gates,
+                summary_json,
+                now,
+            ],
+        )
 
