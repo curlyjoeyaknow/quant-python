@@ -1,14 +1,47 @@
 # QuantBot Backtesting Lab - TODO List
 
-**Last Updated**: January 20, 2026  
-**Current Status**: ✅ All 8 Phases Complete + QuantBot Consolidation Features Integrated  
-**Overall Progress**: 100% (8 of 8 phases complete + 12 consolidation features added)
+**Last Updated**: January 22, 2026  
+**Current Status**: 🚧 Production Hardening in Progress (Phase A: 40% Complete)  
+**Overall Progress**: Core Features 100% + Production Hardening 40%
 
-**Note**: This TODO list focuses on enhancements and production readiness improvements.
+**Note**: Following comprehensive architecture review, focus is on production readiness.
 
 ---
 
-## ✅ Recently Completed (January 20, 2026)
+## ✅ Recently Completed (January 22, 2026)
+
+### Architecture Review & Production Hardening
+
+- [x] **Comprehensive Architecture Review** (January 22)
+  - End-to-end system audit completed
+  - 8 critical risks identified and ranked
+  - 10-week roadmap to production created
+  - Grade: B+ (Good foundation, needs hardening)
+  - Document: `docs/QUANTBOT_ARCHITECTURE_REVIEW_2026-01-22.md`
+
+- [x] **Exception Handling Infrastructure** (January 22)
+  - Created structured exception hierarchy (`contracts/exceptions.py`)
+  - 9 exception families (DataLayer, Plugin, Simulation, Optimization, etc.)
+  - Exception handling guide with 5 replacement patterns
+  - Phased rollout plan (5 weeks)
+  - Document: `docs/EXCEPTION_HANDLING_GUIDE.md`
+
+- [x] **Connection Leak Prevention** (January 22)
+  - Enhanced connection leak tests with 100-iteration stress test
+  - Context manager support verified in BaseRepository
+  - Exception safety tests added
+  - Health check functionality validated
+  - All tests passing
+
+- [x] **Implementation Roadmap** (January 22)
+  - 10-week phased plan with concrete tasks
+  - 5 phases: Critical Fixes → Data Layer → Optimization → Performance → Docs
+  - Success criteria defined per phase
+  - Document: `docs/IMPLEMENTATION_ACTION_PLAN.md`
+
+---
+
+## ✅ Completed (January 20, 2026)
 
 ### QuantBot Consolidation Work Integration
 
@@ -59,6 +92,34 @@
 - [x] **Fingerprint Validation**: Already implemented in materializer
 - [x] **Token Extraction from Alerts**: Already implemented in materializer
 - [x] **Time Fence API**: Already fully implemented
+
+---
+
+## 🚧 Current Work (Phase A: Critical Fixes - Week 1-2)
+
+### In Progress
+
+- [ ] **Exception Handling Rollout** (3-4 days remaining)
+  - Infrastructure complete (exception classes + guide)
+  - Fix CLI and pipeline modules
+  - Fix DAL layer (8 files)
+  - Fix optimization workflow (9 files)
+  - Fix adapters and materializer
+  - Target: < 10 bare exceptions remaining
+
+- [ ] **Document Execution Assumptions** (1 day remaining)
+  - ExecutionAssumptions class exists
+  - Create comprehensive documentation (`docs/EXECUTION_ASSUMPTIONS.md`)
+  - Ensure saved to artifacts.json
+  - Update default fill model to realistic parameters
+
+- [ ] **CI/CD Enforcement** (1 day remaining)
+  - Add Gate 1-4 tests to CI pipeline
+  - Test across Python 3.9, 3.10, 3.11, 3.12
+  - Prevent determinism regressions
+  - Make Gate violations fail CI
+
+### Phase A Target: Complete by January 29, 2026
 
 ---
 
