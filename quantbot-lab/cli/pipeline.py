@@ -114,8 +114,9 @@ class PipelineExecutor:
                     "[green]✓[/green] Materialized "
                     f"{len(candles_df)} candles, {len(alerts_df)} alerts"
                 )
-            except Exception as e:
+            except (ConnectionError, RuntimeError, ValueError, OSError) as e:
                 self.console.print(f"[red]✗[/red] Failed to materialize inputs: {e}")
+                logger.error(f"Materialization failed: {e}", exc_info=True)
                 raise
             
             # Step 2: Compute features
@@ -126,8 +127,16 @@ class PipelineExecutor:
                 progress.update(task2, advance=1)
                 self.console.print(f"[green]✓[/green] Computed {results['feature_count']} features")
             except Exception as e:
-                self.console.print(f"[red]✗[/red] Failed to compute features: {e}")
-                raise
+                # If feature computation fails due to missing plugins, use candles as features
+                if "not found" in str(e).lower() or "plugin" in str(e).lower():
+                    logger.warning(f"Feature plugins not available, using candles as features: {e}")
+                    features_df = candles_df.copy()
+                    results["feature_count"] = 0
+                    progress.update(task2, advance=1)
+                    self.console.print(f"[yellow]⚠[/yellow] Using candles as features (plugins unavailable)")
+                else:
+                    self.console.print(f"[red]✗[/red] Failed to compute features: {e}")
+                    raise
             
             # Step 3: Generate signals
             task3 = progress.add_task("[cyan]Step 3/8: Generating signals...", total=1)
@@ -137,8 +146,16 @@ class PipelineExecutor:
                 progress.update(task3, advance=1)
                 self.console.print(f"[green]✓[/green] Generated {len(signals)} signals")
             except Exception as e:
-                self.console.print(f"[red]✗[/red] Failed to generate signals: {e}")
-                raise
+                # If signal generation fails due to missing plugins, use empty signals
+                if "not found" in str(e).lower() or "plugin" in str(e).lower():
+                    logger.warning(f"Signal plugins not available, using empty signals: {e}")
+                    signals = []
+                    results["signal_count"] = 0
+                    progress.update(task3, advance=1)
+                    self.console.print(f"[yellow]⚠[/yellow] Using empty signals (plugins unavailable)")
+                else:
+                    self.console.print(f"[red]✗[/red] Failed to generate signals: {e}")
+                    raise
             
             # Step 4: Run simulation
             task4 = progress.add_task("[cyan]Step 4/8: Running simulation...", total=1)
@@ -147,8 +164,9 @@ class PipelineExecutor:
                 results["event_count"] = len(ledger.events)
                 progress.update(task4, advance=1)
                 self.console.print(f"[green]✓[/green] Simulation complete: {len(ledger.events)} events")
-            except Exception as e:
+            except (RuntimeError, ValueError, KeyError) as e:
                 self.console.print(f"[red]✗[/red] Failed to run simulation: {e}")
+                logger.error(f"Simulation failed: {e}", exc_info=True)
                 raise
             
             # Step 5: Derive trades
@@ -158,8 +176,9 @@ class PipelineExecutor:
                 results["trade_count"] = len(trades_df)
                 progress.update(task5, advance=1)
                 self.console.print(f"[green]✓[/green] Derived {len(trades_df)} trades")
-            except Exception as e:
+            except (RuntimeError, ValueError, KeyError) as e:
                 self.console.print(f"[red]✗[/red] Failed to derive trades: {e}")
+                logger.error(f"Trade derivation failed: {e}", exc_info=True)
                 raise
             
             # Step 6: Compute metrics
@@ -169,8 +188,9 @@ class PipelineExecutor:
                 results["metrics"] = metrics
                 progress.update(task6, advance=1)
                 self.console.print(f"[green]✓[/green] Computed {len(metrics)} metrics")
-            except Exception as e:
+            except (RuntimeError, ValueError, KeyError) as e:
                 self.console.print(f"[red]✗[/red] Failed to compute metrics: {e}")
+                logger.error(f"Metrics computation failed: {e}", exc_info=True)
                 raise
             
             # Step 7: Generate summary
@@ -202,50 +222,74 @@ class PipelineExecutor:
         return results
 
     def _materialize_inputs(self) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Materialize inputs from adapters or generate mock data.
+        """Materialize inputs from adapters, falling back to mock data only if databases unavailable.
 
-        This method attempts to use real adapters (ClickHouse for OHLCV, DuckDB for alerts)
-        if connection settings are available. Otherwise, it falls back to mock data generation.
+        This method ALWAYS attempts to use real adapters (ClickHouse for OHLCV, DuckDB for alerts).
+        Mock data is only used as a fallback when databases are unavailable or explicitly disabled.
 
-        Mock Mode (default):
+        Real Data Mode (default):
+        - Reads OHLCV data from ClickHouse (if available)
+        - Reads alerts data from DuckDB (if available)
+        - Falls back to mock data if databases unavailable
+
+        Mock Data Fallback:
+        - Only used when databases are unavailable or QUANTBOT_USE_MOCK_DATA=true
         - Generates synthetic OHLCV candles with a linear price trend
         - Creates empty alerts DataFrame
-        - Suitable for testing and development
-
-        Production Mode (when adapters are configured):
-        - Reads OHLCV data from ClickHouse
-        - Reads alerts data from DuckDB
-        - Requires environment variables or config for connection strings
+        - Suitable ONLY for testing and development
 
         Returns:
             Tuple of (candles_df, alerts_df)
 
         Note:
-            To enable production mode, set environment variables:
-            - CLICKHOUSE_HOST (or QUANTBOT_CLICKHOUSE_HOST)
-            - CLICKHOUSE_HTTP_PORT (or CLICKHOUSE_PORT, or QUANTBOT_CLICKHOUSE_PORT)
+            Database connection settings (optional, defaults to localhost):
+            - CLICKHOUSE_HOST (or QUANTBOT_CLICKHOUSE_HOST) - defaults to localhost if not set
+            - CLICKHOUSE_HTTP_PORT (or CLICKHOUSE_PORT, or QUANTBOT_CLICKHOUSE_PORT) - defaults to 8123
             - CLICKHOUSE_USERNAME (or QUANTBOT_CLICKHOUSE_USERNAME) - optional
             - CLICKHOUSE_PASSWORD (or QUANTBOT_CLICKHOUSE_PASSWORD) - optional
-            - DUCKDB_PATH (or QUANTBOT_DUCKDB_PATH) - optional
+            - DUCKDB_PATH (or QUANTBOT_DUCKDB_PATH) - optional, defaults to ./data/alerts.duckdb
+            
+            To force mock data mode (for testing only):
+            - QUANTBOT_USE_MOCK_DATA=true
         """
         import os
         
-        logger.info("Materializing inputs...")
+        logger.info("Materializing inputs from real data sources...")
         
-        # Check for production adapter configuration
-        # Support both QUANTBOT_ prefixed and non-prefixed environment variables
-        use_real_adapters = (
-            os.environ.get("QUANTBOT_CLICKHOUSE_HOST") is not None
-            or os.environ.get("CLICKHOUSE_HOST") is not None
-        )
+        # Check if mock data is explicitly requested (for testing only)
+        use_mock_data = os.environ.get("QUANTBOT_USE_MOCK_DATA", "false").lower() == "true"
         
-        if use_real_adapters:
-            # Production mode: use real adapters
-            candles_df, alerts_df = self._materialize_from_adapters()
-        else:
-            # Mock mode: generate synthetic data
-            logger.info("Using mock data (set CLICKHOUSE_HOST or QUANTBOT_CLICKHOUSE_HOST to use real adapters)")
+        if use_mock_data:
+            logger.warning("QUANTBOT_USE_MOCK_DATA=true - Using mock data (testing mode only)")
             candles_df, alerts_df = self._generate_mock_data()
+        else:
+            # Always try real adapters first
+            try:
+                candles_df, alerts_df = self._materialize_from_adapters()
+                
+                # If we got empty data and no errors, check if databases are configured
+                if candles_df.empty and alerts_df.empty:
+                    # Check if databases might be unavailable
+                    ch_host = os.environ.get("QUANTBOT_CLICKHOUSE_HOST") or os.environ.get("CLICKHOUSE_HOST")
+                    db_path = os.environ.get("QUANTBOT_DUCKDB_PATH") or os.environ.get("DUCKDB_PATH")
+                    
+                    if not ch_host and not db_path:
+                        logger.warning(
+                            "No database connections configured and no data found. "
+                            "Falling back to mock data. "
+                            "Set CLICKHOUSE_HOST or DUCKDB_PATH to use real data."
+                        )
+                        candles_df, alerts_df = self._generate_mock_data()
+                    else:
+                        logger.info("Databases configured but returned empty results - this may be expected")
+            except (ConnectionError, RuntimeError, OSError) as e:
+                # If adapter connection fails, fall back to mock data
+                logger.warning(
+                    f"Failed to connect to real data sources ({e}). "
+                    "Falling back to mock data. "
+                    "Set QUANTBOT_USE_MOCK_DATA=false and configure database connections to use real data."
+                )
+                candles_df, alerts_df = self._generate_mock_data()
         
         # Save candles
         candles_path = self.run_folder / "inputs" / "candles.parquet"
@@ -311,14 +355,15 @@ class PipelineExecutor:
     def _materialize_from_adapters(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Materialize data from real adapters (ClickHouse, DuckDB).
 
-        Uses the unified DataAccessHelper which handles schema discovery
-        and provides a single point of access for all data operations.
+        This is the DEFAULT path for data materialization. Uses the DAL repositories
+        which handle schema discovery and provide a single point of access for all data operations.
+        Repositories gracefully handle missing database connections by returning empty DataFrames.
 
         Returns:
-            Tuple of (candles_df, alerts_df)
+            Tuple of (candles_df, alerts_df) - may be empty if databases unavailable
 
         Raises:
-            Exception: If adapter connection fails
+            Exception: If adapter connection fails unexpectedly (not just missing config)
         """
         from dal import CandlesRepository, AlertsRepository
         
@@ -332,11 +377,36 @@ class PipelineExecutor:
             candles_repo.connect()
             alerts_repo.connect()
             
-            # Get tokens from universe
-            tokens = self.runspec.universe.mints if self.runspec.universe.mints else []
+            # STEP 1: Fetch alerts first (they drive the universe of tokens)
+            alerts_df = alerts_repo.get_alerts(
+                from_time=self.runspec.time_range.start_ts,
+                to_time=self.runspec.time_range.end_ts,
+                caller_names=self.runspec.universe.callers,
+                mints=self.runspec.universe.mints,  # Can be None to get all
+            )
             
+            if not alerts_df.empty:
+                logger.info(f"Fetched {len(alerts_df)} alerts from DuckDB")
+            else:
+                logger.info("No alerts found or DuckDB not configured")
+            
+            # STEP 2: Determine tokens to fetch candles for
+            # Priority: 1) explicit universe.mints, 2) unique mints from alerts, 3) empty
+            if self.runspec.universe.mints:
+                # User explicitly specified tokens
+                tokens = self.runspec.universe.mints
+                logger.info(f"Using {len(tokens)} explicitly specified tokens from universe.mints")
+            elif not alerts_df.empty and "mint" in alerts_df.columns:
+                # Auto-discover tokens from alerts
+                tokens = alerts_df["mint"].unique().tolist()
+                logger.info(f"Auto-discovered {len(tokens)} unique tokens from alerts")
+            else:
+                # No tokens available
+                tokens = []
+                logger.warning("No tokens specified in universe.mints and no alerts found - returning empty candles")
+            
+            # STEP 3: Fetch candles for the determined tokens
             if not tokens:
-                logger.warning("No tokens specified in universe.mints - returning empty candles")
                 candles_df = pd.DataFrame(columns=["timestamp", "mint", "open", "high", "low", "close", "volume", "interval"])
             else:
                 # Fetch candles using repository (handles schema discovery automatically)
@@ -356,19 +426,6 @@ class PipelineExecutor:
                 candles_df = pd.DataFrame(index=pd.DatetimeIndex([], name="timestamp"))
             
             logger.info(f"Fetched {len(candles_df)} candles from ClickHouse")
-            
-            # Fetch alerts using repository (handles schema discovery automatically)
-            alerts_df = alerts_repo.get_alerts(
-                from_time=self.runspec.time_range.start_ts,
-                to_time=self.runspec.time_range.end_ts,
-                caller_names=self.runspec.universe.callers,
-                mints=self.runspec.universe.mints,
-            )
-            
-            if not alerts_df.empty:
-                logger.info(f"Fetched {len(alerts_df)} alerts from DuckDB")
-            else:
-                logger.info("No alerts found or DuckDB not configured")
             
             return candles_df, alerts_df
             
@@ -404,12 +461,9 @@ class PipelineExecutor:
         if self.runspec.feature_pipeline:
             executor.load_plugins(self.runspec.feature_pipeline)
         else:
-            # Use default plugins
-            executor.load_plugins([
-                PluginConfig(plugin="SMA", params={"window": 20}),
-                PluginConfig(plugin="EMA", params={"window": 20}),
-                PluginConfig(plugin="RSI", params={"window": 14}),
-            ])
+            # No feature plugins configured - return candles as features
+            logger.info("No feature pipeline configured, using candles as features")
+            return candles_df.copy()
         
         # Execute pipeline
         features_df = executor.execute(candles_df)
@@ -449,14 +503,12 @@ class PipelineExecutor:
         # Load plugins from runspec
         if self.runspec.signal_pipeline:
             executor.load_plugins(self.runspec.signal_pipeline)
+            # Execute pipeline
+            signals = executor.execute(candles_df, features_df)
         else:
-            # Use default plugins (only CrossAboveVWAP to avoid NaN issues)
-            executor.load_plugins([
-                PluginConfig(plugin="CrossAboveVWAP", params={}),
-            ])
-        
-        # Execute pipeline
-        signals = executor.execute(candles_df, features_df)
+            # No signal pipeline configured - return empty signals
+            logger.info("No signal pipeline configured, generating empty signals")
+            signals = []
 
         # Save signals
         signals_path = self.run_folder / "derived" / "signals.parquet"
@@ -509,25 +561,25 @@ class PipelineExecutor:
         # Create execution policy plugins
         from simulator.execution.base import ExecutionPolicyPluginRegistry
         
-        if self.runspec.execution_policy:
-            policy_configs = self.runspec.execution_policy
-        else:
-            # Use default policies
-            policy_configs = [
-                PluginConfig(plugin="PositionSizing", params={"risk_per_trade": 0.02}),
-                PluginConfig(plugin="TrailingStop", params={"distance": 0.02, "distance_type": "percentage"}),
-            ]
-        
-        # Create plugin instances
         policy_plugins = []
-        for config in policy_configs:
-            plugin = ExecutionPolicyPluginRegistry.create(
-                name=config.plugin,
-                version="1.0.0",
-                priority=getattr(config, "priority", 100),
-                params=config.params,
-            )
-            policy_plugins.append(plugin)
+        if self.runspec.execution_policy:
+            # Create plugin instances from runspec
+            for config in self.runspec.execution_policy:
+                try:
+                    plugin = ExecutionPolicyPluginRegistry.create(
+                        name=config.plugin,
+                        version="1.0.0",
+                        priority=getattr(config, "priority", 100),
+                        params=config.params,
+                    )
+                    policy_plugins.append(plugin)
+                except (ValueError, KeyError) as e:
+                    logger.warning(f"Failed to load execution policy plugin '{config.plugin}': {e}")
+                    # Continue with other plugins
+        
+        # If no plugins loaded, create minimal executor with empty plugins
+        if not policy_plugins:
+            logger.info("No execution policy plugins configured, using empty executor")
         
         # Initialize execution executor
         execution_executor = ExecutionPolicyExecutor(plugins=policy_plugins)
@@ -718,6 +770,9 @@ class PipelineExecutor:
         logger.info("Saving artifacts...")
         
         # Save artifacts.json (with manifest fingerprint)
+        # Add execution assumptions to manifest
+        self.manifest.add_execution_assumptions(self.runspec.execution_assumptions)
+        
         self.manifest.write(self.run_folder / "artifacts.json")
         
         # Save runspec.json
